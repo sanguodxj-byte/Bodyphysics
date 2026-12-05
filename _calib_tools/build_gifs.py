@@ -43,12 +43,12 @@ FONT_LBL = r"C:\Windows\Fonts\segoeuib.ttf"
 # Pure slate background matching Showcase_Part1..4.gif
 BG_RGB = np.array([45, 49, 57], dtype=np.float32)
 
-# High-res 2x3 geometry (rendered at 1440x592, auto-fit to highest sharp resolution <= 1980 KB with full walking gait)
-CANVAS_W, CANVAS_H = 1440, 592
-CELL_W, CELL_H = 480, 296
-SUB_W, SUB_H = 160, 296
-N_FRAMES = 18
-FPS = 12.0
+# Exact Showcase_Part1..4.gif timing & 2x3 ratio (34f @ 60ms = 16.6667fps, 4 smooth bounce cycles), high-res source 1242x510 auto-fit <= 1980 KB
+CANVAS_W, CANVAS_H = 1242, 510
+CELL_W, CELL_H = 414, 255
+SUB_W, SUB_H = 138, 255
+N_FRAMES = 34
+FPS = 1000.0 / 60.0  # Exact 60ms/frame matching Showcase_Part1..4.gif
 MAX_BYTES = 1980 * 1024  # Strictly < 2 MB
 
 # Races already covered in Showcase_Part1..4.gif (deduplication guard)
@@ -239,16 +239,19 @@ def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES):
     pal = os.path.join(frame_dir, "_pal.png")
     # Try highest resolution + richest palette first, stepping down cleanly until strictly <= max_bytes (< 2 MB)
     candidates = [
-        (1440, 160, 4),
-        (1440, 128, 5),
-        (1242, 192, 4),
-        (1242, 144, 5),
+        (1242, 160, 4),
+        (1242, 128, 5),
         (1152, 160, 4),
         (1152, 128, 5),
-        (1080, 144, 5),
-        (996,  144, 5),
+        (1080, 160, 4),
+        (1080, 128, 5),
+        (996,  160, 4),
+        (996,  128, 5),
+        (912,  160, 4),
+        (828,  192, 4),
+        (828,  144, 5),
     ]
-    last_w, last_colors = 1440, 160
+    last_w, last_colors = 1242, 160
     for w_t, colors, bayer in candidates:
         last_w, last_colors = w_t, colors
         vf_scale = f"scale={w_t}:-2:flags=lanczos"
@@ -475,17 +478,11 @@ NORMAL_SHOWCASE_PARTS = {
 
 def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
     amp = AMP_SCALES.get(cfg["band"], 0.94)
-    # Authentic RimWorld walking gait matching Showcase_Part1..4.gif:
-    # Vertical hop-step (2 steps per stride) + alternating left/right RimWorld walking tilt around feet pivot!
-    stride = phase * 0.5
-    bob_v = (abs(math.sin(stride)) - 0.5) * 0.022
-    tilt_rad = math.sin(stride) * math.radians(2.8)
-    ct, st = math.cos(-tilt_rad), math.sin(-tilt_rad)
-    piv_u, piv_v = 0.50, 0.14
-    du_p = wu - piv_u
-    dv_p = (wv - bob_v) - piv_v
-    wug = piv_u + ct * du_p - st * dv_p
-    wvb = piv_v + st * du_p + ct * dv_p
+    # Exact Showcase_Part1..4.gif motion: pure smooth vertical sinusoidal bounce (~+-0.0085 UV, ZERO tilt!)
+    # Chest/apparel & appendages lag behind this vertical bounce by ~0.55 rad.
+    bob_v = -math.sin(phase) * 0.0095
+    wug = wu
+    wvb = wv - bob_v
 
     head_off_u = cfg.get("east_head_off_u", 0.0) if facing == "east" else 0.0
     head_off_v = cfg.get("head_off_v", 0.0)
@@ -512,7 +509,7 @@ def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
                     addon_off_v + meta.get("extra_v", 0.0),
                     meta.get("scale", 1.0),
                     rig["root"], rig["tip"], rig["deg"],
-                    stride, dual_sym=rig.get("dual", False),
+                    phase * 0.5, dual_sym=rig.get("dual", False),
                     phase_off=meta.get("phase_off", 0.55),
                 )
         nonlocal canvas
@@ -620,12 +617,13 @@ def build_normal_parts(part_filter=None):
             slots = [(c * CELL_W, r * CELL_H) for r in range(2) for c in range(3)][:n]
 
         for fi in range(N_FRAMES):
-            phase = (fi / N_FRAMES) * math.pi * 4.0
+            # 4 smooth vertical bounce cycles in 34 frames @ 60ms = exact Showcase_Part1..4.gif cadence!
+            phase = (fi / N_FRAMES) * math.pi * 8.0
             canvas = Image.new("RGB", (CANVAS_W, CANVAS_H), tuple(int(x) for x in BG_RGB))
             for idx, (cfg, spec, loaded, wu, wv) in enumerate(prepped):
                 cx, cy = slots[idx]
                 for s_idx, f in enumerate(("south", "east", "north")):
-                    sub_im = render_normal_sub_pawn(loaded[f], cfg, spec, f, phase + idx * 0.45, wu, wv)
+                    sub_im = render_normal_sub_pawn(loaded[f], cfg, spec, f, phase + s_idx * 0.25, wu, wv)
                     canvas.paste(sub_im, (cx + s_idx * SUB_W, cy))
             canvas.save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
@@ -637,17 +635,42 @@ def build_normal_parts(part_filter=None):
 
 # ---------------------------------------------------------------------------
 # SA0 2x3 Full-Pawn Elastic Showcase (outputs flat to GIFs/SA0/)
+# 100% unified with live C# MihoBreastTopology.cs via parse_specs_from_cs(CS_PATH)
+# and sample_layer_chest_deformed() on merged Body+SA0 torso (ZERO divergence!)
 # ---------------------------------------------------------------------------
-SA_ELASTIC_SPEC = {
-    "southVBot": 0.190, "southVCenter": 0.400, "southVTop": 0.625,
-    "southUOuter": 0.150, "southUCenter": 0.390, "southUInner": 0.510,
-    "sideWallU": 0.500, "sideTipU": 0.740, "sideVBot": 0.190, "sideUnderbustDrop": 0.045, "sideVTop": 0.625,
-    "pivotSouthU": 0.430, "pivotSouthV": 0.575, "pivotSideU": 0.500, "pivotSideV": 0.575,
-    "sideBellyPush": 0.035,
+HC_BODIES = os.path.join(SA0_MODS_ROOT, "A_SizedApparel HC（NEBULA体型混合版）", "Textures", "Things", "Pawn", "Humanlike", "Bodies")
+HC_HUMAN_BREASTS = os.path.join(SA0_MODS_ROOT, "A_SizedApparel HC（NEBULA体型混合版）", "Textures", "SizedApparel", "BodyParts", "Human", "Breasts")
+SAR_HUMAN_BREASTS = os.path.join(SA0_MODS_ROOT, "RJW-Sar0-本体核心", "Textures", "SizedApparel", "BodyParts", "Human", "Breasts")
+
+SA0_HAR_GEOM = {
+    "Human":           (1.00, 1.00,  0.00,  0.00),
+    "Ratkin":          (0.90, 1.00, -0.06, -0.02),
+    "Alien_Miho":      (1.00, 0.72, -0.04,  0.00),
+    "Milira_Race":     (1.00, 1.00, -0.09,  0.05),
+    "Kurin_Race":      (0.90, 1.00,  0.00, -0.07),
+    "Yuran_Race":      (1.00, 1.00,  0.00,  0.00),
+    "Dragonian_Race":  (1.00, 1.00, -0.08, -0.08),
+    "Wolfein_Race":    (1.00, 0.75,  0.00, -0.04),
+    "Maru":            (1.00, 1.00, -0.07, -0.06),
+    "Mincho_ThingDef": (1.20, 0.90, -0.08,  0.20),
+    "Alien_Cinder":    (1.00, 1.00, -0.04,  0.015),
+    "Alien_Epona":     (1.40, 0.87,  0.00, -0.02),
+    "Alien_Moyo":      (1.25, 1.25, -0.07, -0.09),
+    "Alien_RedMoyo":   (1.25, 1.25, -0.07, -0.09),
+    "Rabbie":          (1.00, 1.00,  0.00, -0.05),
+    "Axolotl":         (1.00, 0.93,  0.00, -0.025),
+    "Alien_Koelime":   (1.00, 1.00,  0.00,  0.109),
+    "MNRace":          (1.00, 1.00,  0.00, -0.02),
 }
 
-HC_BODIES = os.path.join(SA0_MODS_ROOT, "A_SizedApparel HC（NEBULA体型混合版）", "Textures", "Things", "Pawn", "Humanlike", "Bodies")
-SAR_HUMAN_BREASTS = os.path.join(SA0_MODS_ROOT, "RJW-Sar0-本体核心", "Textures", "SizedApparel", "BodyParts", "Human", "Breasts")
+SA0_VANILLA_HEAD_OFFSET = {
+    "Female": (0.10, 0.34),
+    "Thin":   (0.10, 0.34),
+    "Hulk":   (0.08, 0.42),
+    "Fat":    (0.08, 0.42),
+    "Mincho_Body_Large_Mintchoco_Humanlike": (0.10, 0.34),
+    "Mincho_Body_Large_Mintchoco_Slime":     (0.10, 0.34),
+}
 
 SA0_BODY_PREFIX = {
     "Human_Female": os.path.join(HC_BODIES, "Naked_Female"),
@@ -663,19 +686,15 @@ SA0_BODY_PREFIX = {
     "Dragonian_Thin": RACES["DragonianLow"]["body"],
     "Wolfein_Female": RACES["WolfeinPetite"]["body"],
     "Maru_Female": r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Bodies\Naked_Female",
-    "Maru_Hulk": r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Bodies\Naked_Hulk",
-    "Maru_Fat": r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Bodies\Naked_Fat",
-    "Mincho_Large": RACES["MinchoLarge"]["body"],
-    "Mincho_Medium": RACES["MinchoMedium"]["body"],
+    "Mincho_Humanlike": r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Body\Naked_Mincho_Body_Large_Mintchoco_Humanlike",
+    "Mincho_Slime": r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Body\Naked_Mincho_Body_Large_Mintchoco_Slime",
     "Cinder_Female": RACES["CinderFull"]["body"],
-    "Epona_Female": RACES["EponaNatural"]["body"],
     "Epona_Thin": RACES["EponaNatural"]["body"].replace("Naked_Female", "Naked_Thin"),
     "Moyo_Female": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Female",
     "Moyo_Thin": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Thin",
     "RedMoyo_Female": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Female",
     "RedMoyo_Thin": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Thin",
     "Rabbie_Thin": r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Bodies\Naked_Thin",
-    "Axolotl_Female": r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\bodies\Naked_Female",
     "Axolotl_Thin": r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\bodies\Naked_Thin",
     "Koelime_Thin": r"D:\Steam\steamapps\workshop\content\294100\3586338158\Textures\Koelime\Bodys\Koelime_Body",
     "Monolyn_Thin": r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Things\Races\Monolyn\Bodies\Naked_Thin",
@@ -703,57 +722,86 @@ SA0_HEAD_PREFIX = {
 }
 
 SA0_HAIR_PREFIX = {
-    "Human": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\LongB", (158, 108, 78)),
-    "Ratkin": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\LongA", (215, 182, 126)),
-    "Alien_Miho": (r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Addon\Hair\Hair10", (222, 168, 118)),
-    "Milira_Race": (r"D:\Steam\steamapps\workshop\content\294100\3256974620\Content\Textures\Milira\Pawn\Hair\MiliraHair10", (225, 228, 238)),
-    "Kurin_Race": (r"D:\Steam\steamapps\workshop\content\294100\2326430787\Textures\Kurin\Hair\DRNTF_Hair_01", (210, 128, 92)),
+    "Human": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\pony", (158, 108, 78)),
+    "Ratkin": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\twin5", (215, 182, 126)),
+    "Alien_Miho": (r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Addon\Hair\Hair19", (222, 168, 118)),
+    "Milira_Race": (r"D:\Steam\steamapps\workshop\content\294100\3256974620\Content\Textures\Milian\Pawn\Hair\Milian_HairN1\MiliraHair10", (225, 228, 238)),
+    "Kurin_Race": (r"D:\Steam\steamapps\workshop\content\294100\2326430787\Hair\DRNTF_Hair_05", (210, 128, 92)),
     "Yuran_Race": (r"D:\Steam\steamapps\workshop\content\294100\2844129100\cont\Textures\Yuran\Yuranlike\AddonHair\YR_hair1", (72, 78, 98)),
-    "Dragonian_Race": (r"D:\Steam\steamapps\workshop\content\294100\2960593459\cont\Textures\Dragonian\Dragonianlike\Hair\DR_Japan", (196, 152, 128)),
+    "Dragonian_Race": (r"D:\Steam\steamapps\workshop\content\294100\2960593459\cont\Textures\Dragonian\Dragonianlike\AddonHairs\DR10", (196, 152, 128)),
     "Wolfein_Race": (r"D:\Steam\steamapps\workshop\content\294100\3473140562\Content\Textures\Wolfein\Hair\hair10", (175, 182, 196)),
-    "Maru": (r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Hair\MRHair_10", (198, 194, 206)),
+    "Maru": (r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Hairs\addon\MRHair5", (198, 194, 206)),
     "Mincho_ThingDef": (r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Hair\BluePolarBear\Large\Upper\Upper0", (148, 214, 198)),
-    "Alien_Cinder": (r"D:\Steam\steamapps\workshop\content\294100\3421959154\Textures\Things\Pawn\Humanlike\Hairs\Hair_BigCake", (96, 92, 108)),
+    "Alien_Cinder": (r"D:\Steam\steamapps\workshop\content\294100\3421959154\Textures\Things\Pawn\Humanlike\Hairs\Hair_Solemn", (96, 92, 108)),
     "Alien_Epona": (r"D:\Steam\steamapps\workshop\content\294100\3514746737\Content\Textures\Things\Pawn\Addons\Hair\HorseHair10", (184, 134, 96)),
     "Alien_Moyo": (r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Hair\MoyoHair10", (128, 186, 214)),
     "Alien_RedMoyo": (r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Hair\MoyoHair10", (206, 102, 108)),
-    "Rabbie": (r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Hair\RBhair_A", (218, 206, 212)),
-    "Axolotl": (r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\hairs\base_hair10", (226, 178, 196)),
+    "Rabbie": (r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Hairs\RBhair_A", (218, 206, 212)),
+    "Axolotl": (r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\hairs\base_hair2", (226, 178, 196)),
     "Alien_Koelime": (r"D:\Steam\steamapps\workshop\content\294100\3586338158\Textures\Koelime\Hairs\Koelime_Hair", (126, 196, 162)),
-    "MNRace": (r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Things\Races\Monolyn\Hairs\HairB10", (192, 178, 216)),
+    "MNRace": (r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Things\Races\Monolyn\Hairs\HairF\HairF3", (192, 178, 216)),
+}
+
+# Exact 1:1 mapping to static C# ChestBand names in MihoBreastTopology.cs
+SA0_BAND_MAP = {
+    "Human_Female": "SaHumanFemale",
+    "Human_Thin": "SaHumanThin",
+    "Human_Hulk": "SaHumanHulk",
+    "Human_Fat": "SaHumanFat",
+    "Ratkin_Thin": "SaRatkinThin",
+    "Miho_Female": "SaMihoFemale",
+    "Miho_Thin": "SaMihoFemale",
+    "Milira_Female": "SaMiliraFemale",
+    "Kurin_Female": "SaKurinFemale",
+    "Yuran_Thin": "SaYuranThin",
+    "Dragonian_Thin": "SaDragonianThin",
+    "Wolfein_Female": "SaWolfeinFemale",
+    "Maru_Female": "SaMaruFemale",
+    "Mincho_Humanlike": "SaMinchoHumanlike",
+    "Mincho_Slime": "SaMinchoSlime",
+    "Cinder_Female": "SaCinderFemale",
+    "Epona_Thin": "SaEponaThin",
+    "Moyo_Female": "SaMoyoFemale",
+    "Moyo_Thin": "SaMoyoFemale",
+    "RedMoyo_Female": "SaMoyoFemale",
+    "RedMoyo_Thin": "SaMoyoFemale",
+    "Rabbie_Thin": "SaRabbieThin",
+    "Axolotl_Thin": "SaAxolotlThin",
+    "Koelime_Thin": "SaKoelimeThin",
+    "Monolyn_Thin": "SaMonolynThin",
 }
 
 SA0_PANEL_SPECS = [
-    ("Human_Female", "Human", "Female", 4, "Human • Female (C4)"),
-    ("Human_Thin", "Human", "Thin", 4, "Human • Thin (C4)"),
-    ("Human_Hulk", "Human", "Hulk", 4, "Human • Hulk (C4)"),
-    ("Human_Fat", "Human", "Fat", 4, "Human • Fat (C4)"),
-    ("Human_Female", "Human", "Female", 7, "Human • Female (C7)"),
-    ("Ratkin_Thin", "Ratkin", "Thin", 4, "Ratkin • Thin"),
-    ("Miho_Female", "Alien_Miho", "Female", 4, "Miho • Female"),
-    ("Miho_Thin", "Alien_Miho", "Thin", 4, "Miho • Thin"),
-    ("Milira_Female", "Milira_Race", "Female", 4, "Milira • Female"),
-    ("Kurin_Female", "Kurin_Race", "Female", 4, "Kurin • Female"),
-    ("Yuran_Thin", "Yuran_Race", "Thin", 4, "Yuran • Thin"),
-    ("Dragonian_Thin", "Dragonian_Race", "Thin", 4, "Dragonian • Thin"),
-    ("Wolfein_Female", "Wolfein_Race", "Female", 4, "Wolfein • Female"),
-    ("Maru_Female", "Maru", "Female", 4, "Maru • Female"),
-    ("Maru_Hulk", "Maru", "Hulk", 4, "Maru • Hulk"),
-    ("Maru_Fat", "Maru", "Fat", 4, "Maru • Fat"),
-    ("Mincho_Large", "Mincho_ThingDef", "Large", 4, "Mincho • Large"),
-    ("Mincho_Medium", "Mincho_ThingDef", "Medium", 4, "Mincho • Medium"),
-    ("Cinder_Female", "Alien_Cinder", "Female", 4, "Cinder • Female"),
-    ("Epona_Female", "Alien_Epona", "Female", 4, "Epona • Female"),
-    ("Epona_Thin", "Alien_Epona", "Thin", 4, "Epona • Thin"),
-    ("Moyo_Female", "Alien_Moyo", "Female", 4, "Moyo • Female"),
-    ("Moyo_Thin", "Alien_Moyo", "Thin", 4, "Moyo • Thin"),
-    ("RedMoyo_Female", "Alien_RedMoyo", "Female", 4, "RedMoyo • Female"),
-    ("RedMoyo_Thin", "Alien_RedMoyo", "Thin", 4, "RedMoyo • Thin"),
-    ("Rabbie_Thin", "Rabbie", "Thin", 4, "Rabbie • Thin"),
-    ("Axolotl_Female", "Axolotl", "Female", 4, "MoeLotl • Female"),
-    ("Axolotl_Thin", "Axolotl", "Thin", 4, "MoeLotl • Thin"),
-    ("Koelime_Thin", "Alien_Koelime", "Thin", 4, "Koelime • Thin"),
-    ("Monolyn_Thin", "MNRace", "Thin", 4, "Monolyn • Thin"),
+    ("Human_Female", "Human", "Female", 4, "Human - Female (C4)"),
+    ("Human_Thin", "Human", "Thin", 4, "Human - Thin (C4)"),
+    ("Human_Hulk", "Human", "Hulk", 4, "Human - Hulk (C4)"),
+    ("Human_Fat", "Human", "Fat", 4, "Human - Fat (C4)"),
+    ("Human_Female", "Human", "Female", 7, "Human - Female (C7)"),
+    ("Human_Thin", "Human", "Thin", 6, "Human - Thin (C6)"),
+    ("Ratkin_Thin", "Ratkin", "Thin", 4, "Ratkin - Thin"),
+    ("Miho_Female", "Alien_Miho", "Female", 4, "Miho - Female"),
+    ("Miho_Thin", "Alien_Miho", "Thin", 4, "Miho - Thin"),
+    ("Milira_Female", "Milira_Race", "Female", 4, "Milira - Female"),
+    ("Kurin_Female", "Kurin_Race", "Female", 4, "Kurin - Female"),
+    ("Yuran_Thin", "Yuran_Race", "Thin", 4, "Yuran - Thin"),
+    ("Dragonian_Thin", "Dragonian_Race", "Thin", 4, "Dragonian - Thin"),
+    ("Wolfein_Female", "Wolfein_Race", "Female", 4, "Wolfein - Female"),
+    ("Maru_Female", "Maru", "Female", 4, "Maru - Female"),
+    ("Mincho_Humanlike", "Mincho_ThingDef", "Mincho_Body_Large_Mintchoco_Humanlike", 4, "Mincho - Humanlike"),
+    ("Mincho_Slime", "Mincho_ThingDef", "Mincho_Body_Large_Mintchoco_Slime", 4, "Mincho - Slime"),
+    ("Cinder_Female", "Alien_Cinder", "Female", 4, "Cinder - Female"),
+    ("Epona_Thin", "Alien_Epona", "Thin", 4, "Epona - Thin"),
+    ("Moyo_Female", "Alien_Moyo", "Female", 4, "Moyo - Female"),
+    ("Moyo_Thin", "Alien_Moyo", "Thin", 4, "Moyo - Thin"),
+    ("RedMoyo_Female", "Alien_RedMoyo", "Female", 4, "RedMoyo - Female"),
+    ("RedMoyo_Thin", "Alien_RedMoyo", "Thin", 4, "RedMoyo - Thin"),
+    ("Rabbie_Thin", "Rabbie", "Thin", 4, "Rabbie - Thin"),
+    ("Axolotl_Thin", "Axolotl", "Thin", 4, "MoeLotl - Thin"),
+    ("Koelime_Thin", "Alien_Koelime", "Thin", 4, "Koelime - Thin"),
+    ("Monolyn_Thin", "MNRace", "Thin", 4, "Monolyn - Thin"),
+    ("Ratkin_Thin", "Ratkin", "Thin", 6, "Ratkin - Thin (C6)"),
+    ("Miho_Female", "Alien_Miho", "Female", 6, "Miho - Female (C6)"),
+    ("Kurin_Female", "Kurin_Race", "Female", 6, "Kurin - Female (C6)"),
 ]
 
 
@@ -794,11 +842,13 @@ def _discover_sa0_skeletons():
 
 def _discover_sa0_breasts(race_key, body_type, cup_pref):
     if race_key == "Human" and body_type:
-        for c in (cup_pref, 4, 3, 5, 6):
-            s = os.path.join(SAR_HUMAN_BREASTS, f"Breasts_{body_type}_{c}_south.png")
-            e = os.path.join(SAR_HUMAN_BREASTS, f"Breasts_{body_type}_{c}_east.png")
-            if os.path.isfile(s) and os.path.isfile(e):
-                return s, e
+        dirs = [HC_HUMAN_BREASTS, SAR_HUMAN_BREASTS] if body_type in ("Female", "Thin") else [SAR_HUMAN_BREASTS]
+        for bdir in dirs:
+            for c in (cup_pref, 4, 3, 5, 6):
+                s = os.path.join(bdir, f"Breasts_{body_type}_{c}_south.png")
+                e = os.path.join(bdir, f"Breasts_{body_type}_{c}_east.png")
+                if os.path.isfile(s) and os.path.isfile(e):
+                    return s, e
     for dp, _, fs in os.walk(SA0_MODS_ROOT):
         if "breasts" not in dp.lower() or "nipple" in dp.lower() or "overlay" in dp.lower():
             continue
@@ -812,7 +862,7 @@ def _discover_sa0_breasts(race_key, body_type, cup_pref):
         if not souths:
             continue
         bt_l = (body_type or "").lower()
-        prefs = ([f"_{bt_l}_{cup_pref}_south.png", f"_{bt_l}_4_south.png"] if bt_l else []) + [
+        prefs = ([f"_{bt_l}_{cup_pref}_south.png", f"_{bt_l}_4_south.png"] if bt_l in ("female", "thin", "hulk", "fat") else []) + [
             f"_{cup_pref}_south.png", f"_female_{cup_pref}_south.png", f"_thin_{cup_pref}_south.png",
             "_female_4_south.png", "_4_south.png", "_thin_4_south.png", "_3_south.png", "_5_south.png",
         ]
@@ -823,9 +873,34 @@ def _discover_sa0_breasts(race_key, body_type, cup_pref):
     return None, None
 
 
+def _load_tinted_hair_smart(path, tint_rgb):
+    arr = np.array(Image.open(path).convert("RGBA"), dtype=np.float32)
+    mask = arr[..., 3] > 20
+    if np.any(mask):
+        rgb = arr[mask, :3]
+        sat = np.mean((np.max(rgb, axis=1) - np.min(rgb, axis=1)) / np.maximum(np.max(rgb, axis=1), 1.0))
+        if sat < 0.14:
+            arr = tint_rgba(arr, (tint_rgb[0] / 255.0, tint_rgb[1] / 255.0, tint_rgb[2] / 255.0))
+    return arr
+
+
+def _merge_body_and_sa0(body_arr, sa_arr, bone_xyz, world_body):
+    """Merge Body + SA0 Breasts into ONE unified Body-UV RGBA texture (100% identical to non-SA0!)."""
+    bH, bW, _ = body_arr.shape
+    sH, sW, _ = sa_arr.shape
+    u = (np.arange(bW, dtype=np.float32) + 0.5) / bW
+    v = 1.0 - (np.arange(bH, dtype=np.float32) + 0.5) / bH
+    uu, vv = np.meshgrid(u, v)
+    off_u = bone_xyz[0] / world_body
+    off_v = bone_xyz[2] / world_body
+    sa_samp = bilinear_sample(sa_arr, (uu - off_u) * sW - 0.5, (1.0 - (vv - off_v)) * sH - 0.5).astype(np.float32)
+    return alpha_over(body_arr, sa_samp)
+
+
 def build_sa0_parts(part_filter=None):
     os.makedirs(SA0_OUT_DIR, exist_ok=True)
     os.makedirs(TMP_DIR, exist_ok=True)
+    specs = parse_specs_from_cs(CS_PATH)
     skels = _discover_sa0_skeletons()
     valid = []
     for body_key, race_key, body_type, cup_pref, label in SA0_PANEL_SPECS:
@@ -839,7 +914,8 @@ def build_sa0_parts(part_filter=None):
         if not (sa_s and sa_e and b_s and b_e and h_s and h_e):
             continue
         sk = skels.get((race_key, (body_type or "").lower())) or skels.get((race_key, "")) or {"south": (0, 0, 0), "east": (0, 0, 0)}
-        valid.append((label, (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), hr_entry[1], sk, 1.25 if cup_pref >= 6 else 1.0))
+        band_name = SA0_BAND_MAP[body_key]
+        valid.append((label, race_key, body_type, specs[band_name], (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), hr_entry[1], sk, 1.22 if cup_pref >= 6 else 1.00))
 
     CW, CH = 1920, 1080
     TOP_H, BOT_H, CELL_W_S, CELL_H_S, SUB_S = 84, 56, 612, 444, 296
@@ -855,24 +931,52 @@ def build_sa0_parts(part_filter=None):
         fdir = os.path.join(TMP_DIR, part_name)
         shutil.rmtree(fdir, ignore_errors=True)
         os.makedirs(fdir, exist_ok=True)
-        # Render 20 frames (South & East per cell)
-        u_lin = np.linspace(0.05, 0.95, SUB_S, endpoint=False) + 0.45 / SUB_S
-        v_lin = np.linspace(0.95, 0.05, SUB_S, endpoint=False) - 0.45 / SUB_S
-        uu, vv = np.meshgrid(u_lin, v_lin)
 
         prepped = []
-        for label, (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), tint, sk, cup_scale in chunk:
-            t_mult = (tint[0] / 255.0, tint[1] / 255.0, tint[2] / 255.0)
+        for label, race_key, body_type, spec, (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), tint, sk, cup_scale in chunk:
+            draw_size, head_draw_size, har_hx, har_hz = SA0_HAR_GEOM[race_key]
+            v_hx, v_hz = SA0_VANILLA_HEAD_OFFSET.get(body_type, (0.10, 0.34))
+            world_body = 1.5 * draw_size
+            head_ratio = head_draw_size / draw_size
+
             entry = {}
             for f, sa_p, b_p, h_p, hr_p in (("south", sa_s, b_s, h_s, hr_s), ("east", sa_e, b_e, h_e, hr_e)):
-                entry[f] = {
-                    "sa": np.array(Image.open(sa_p).convert("RGBA"), dtype=np.float32),
-                    "body": np.array(Image.open(b_p).convert("RGBA"), dtype=np.float32),
-                    "head": np.array(Image.open(h_p).convert("RGBA"), dtype=np.float32),
-                    "hair": tint_rgba(np.array(Image.open(hr_p).convert("RGBA"), dtype=np.float32), t_mult) if hr_p else None,
-                    "off": (sk[f][0] / 1.5, sk[f][2] / 1.5),
-                }
-            prepped.append((label, entry, cup_scale))
+                body_arr = np.array(Image.open(b_p).convert("RGBA"), dtype=np.float32)
+                sa_arr = np.array(Image.open(sa_p).convert("RGBA"), dtype=np.float32)
+                merged_torso = _merge_body_and_sa0(body_arr, sa_arr, sk[f], world_body)
+                head_arr = np.array(Image.open(h_p).convert("RGBA"), dtype=np.float32)
+                hair_arr = _load_tinted_hair_smart(hr_p, tint) if hr_p else None
+
+                head_off_u = (v_hx + har_hx) / world_body if f == "east" else 0.0
+                head_off_v = (v_hz + har_hz) / world_body
+
+                mH, mW, _ = merged_torso.shape
+                hH, _, _ = head_arr.shape
+                bys, _ = np.where(merged_torso[..., 3] > 20)
+                b_v_bot = 1.0 - bys.max() / mH if len(bys) else 0.08
+                b_v_top = 1.0 - bys.min() / mH if len(bys) else 0.65
+                hys, _ = np.where(head_arr[..., 3] > 20)
+                v_max_all = max(b_v_top, (0.5 + head_off_v) + ((1.0 - hys.min() / hH) - 0.5) * head_ratio if len(hys) else 0.90)
+                if hair_arr is not None:
+                    hrH, _, _ = hair_arr.shape
+                    hrys, _ = np.where(hair_arr[..., 3] > 20)
+                    if len(hrys):
+                        v_max_all = max(v_max_all, (0.5 + head_off_v) + ((1.0 - hrys.min() / hrH) - 0.5) * head_ratio)
+
+                v_lo = max(-0.04, b_v_bot - 0.03)
+                v_hi = min(1.35, v_max_all + 0.04)
+                span = max(0.86, v_hi - v_lo)
+                cy = 0.5 * (v_lo + v_hi)
+                u0, u1 = 0.50 - span * 0.5, 0.50 + span * 0.5
+                v0, v1 = cy - span * 0.5, cy + span * 0.5
+                u_lin = np.linspace(u0, u1, SUB_S, endpoint=False) + 0.5 * (u1 - u0) / SUB_S
+                v_lin = np.linspace(v1, v0, SUB_S, endpoint=False) - 0.5 * (v1 - v0) / SUB_S
+                wu, wv = np.meshgrid(u_lin, v_lin)
+
+                head_crop = sample_layer_static(head_arr, wu, wv, head_off_u, head_off_v, head_ratio)
+                hair_crop = sample_layer_static(hair_arr, wu, wv, head_off_u, head_off_v, head_ratio) if hair_arr is not None else None
+                entry[f] = {"merged": merged_torso, "wu": wu, "wv": wv, "head_crop": head_crop, "hair_crop": hair_crop}
+            prepped.append((label, spec, entry, cup_scale))
 
         for fi in range(20):
             phase = 2.0 * math.pi * fi / 20
@@ -880,13 +984,13 @@ def build_sa0_parts(part_filter=None):
             d = ImageDraw.Draw(canvas)
             d.rectangle([0, 0, CW - 1, TOP_H - 1], fill=(28, 32, 40))
             d.line([(0, TOP_H - 1), (CW, TOP_H - 1)], fill=(92, 104, 122), width=3)
-            hdr = f"SA0 FULL PAWN ELASTIC PHYSICS  •  PART {part_idx} / {len(chunks)}"
+            hdr = f"SA0 UNIFIED MERGED-TORSO STATIC CALIBRATION  -  PART {part_idx} / {len(chunks)}"
             hb = d.textbbox((0, 0), hdr, font=font_hdr)
             d.text(((CW - (hb[2] - hb[0])) // 2, (TOP_H - (hb[3] - hb[1])) // 2 - hb[1]), hdr, font=font_hdr, fill=(232, 238, 246))
 
             gap_x = (CW - CELL_W_S * 3) // 4
             gap_y = (CH - TOP_H - BOT_H - CELL_H_S * 2) // 3
-            for idx, (label, entry, cup_scale) in enumerate(prepped):
+            for idx, (label, spec, entry, cup_scale) in enumerate(prepped):
                 row, col = idx // 3, idx % 3
                 x0 = gap_x + col * (CELL_W_S + gap_x)
                 y0 = TOP_H + gap_y + row * (CELL_H_S + gap_y)
@@ -894,13 +998,10 @@ def build_sa0_parts(part_filter=None):
                 view_y = y0 + 56 + (CELL_H_S - 56 - SUB_S) // 2
                 for s_idx, f in enumerate(("south", "east")):
                     ef = entry[f]
-                    c_arr = np.zeros((SUB_S, SUB_S, 4), dtype=np.float32)
-                    c_arr = alpha_over(c_arr, sample_layer_static(ef["body"], uu, vv))
-                    sa_def = sample_layer_chest_deformed(ef["sa"], uu - ef["off"][0], vv - ef["off"][1], SA_ELASTIC_SPEC, f, phase, cup_scale)
-                    c_arr = alpha_over(c_arr, sa_def)
-                    c_arr = alpha_over(c_arr, sample_layer_static(ef["head"], uu, vv, 0.04 if f == "east" else 0.0, 0.227))
-                    if ef["hair"] is not None:
-                        c_arr = alpha_over(c_arr, sample_layer_static(ef["hair"], uu, vv, 0.04 if f == "east" else 0.0, 0.227))
+                    c_arr = sample_layer_chest_deformed(ef["merged"], ef["wu"], ef["wv"], spec, f, phase, cup_scale)
+                    c_arr = alpha_over(c_arr, ef["head_crop"])
+                    if ef["hair_crop"] is not None:
+                        c_arr = alpha_over(c_arr, ef["hair_crop"])
                     a = c_arr[..., 3:4] / 255.0
                     rgb = c_arr[..., :3] * a + BG_RGB * (1.0 - a)
                     canvas.paste(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB"), (x0 + 8 + s_idx * (SUB_S + 4), view_y))
@@ -910,15 +1011,17 @@ def build_sa0_parts(part_filter=None):
 
             d.rectangle([0, CH - BOT_H, CW - 1, CH - 1], fill=(28, 32, 40))
             d.line([(0, CH - BOT_H), (CW, CH - BOT_H)], fill=(92, 104, 122), width=3)
-            ftr = "1920x1080 HD  •  UNIFIED GIF BUILDER  •  SA0 ELASTIC SOFT-BODY"
+            ftr = "1920x1080 HD  |  UNIFIED BUILD_GIFS.PY  |  100% IDENTICAL C# STATIC CALIBRATION"
             fb = d.textbbox((0, 0), ftr, font=font_ftr)
             d.text(((CW - (fb[2] - fb[0])) // 2, CH - BOT_H + (BOT_H - (fb[3] - fb[1])) // 2 - fb[1]), ftr, font=font_ftr, fill=(176, 186, 202))
             canvas.save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
         out_gif = os.path.join(SA0_OUT_DIR, f"{part_name}.gif")
-        w_out, colors, sz = encode_gif_under_limit(fdir, out_gif, fps=12.0, max_bytes=MAX_BYTES)
+        pal = os.path.join(fdir, "_pal.png")
+        subprocess.run(["ffmpeg", "-y", "-framerate", "12", "-i", os.path.join(fdir, "f_%03d.png"), "-vf", "palettegen=max_colors=256:stats_mode=diff", pal], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["ffmpeg", "-y", "-framerate", "12", "-i", os.path.join(fdir, "f_%03d.png"), "-i", pal, "-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle", out_gif], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         im_out = Image.open(out_gif)
-        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} 20f c={colors} {sz/1024:.1f} KB")
+        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} 20f {os.path.getsize(out_gif)/1024:.1f} KB")
 
 
 def main():
