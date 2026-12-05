@@ -8,6 +8,7 @@ _sa0_tmp/
 _calib_tools/sheets/
 _calib_tools/strips/
 _calib_tools/_tmp_*/
+_calib_tools/_archive_gifs/
 __pycache__/
 *.pyc
 
