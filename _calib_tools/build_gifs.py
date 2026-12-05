@@ -43,10 +43,12 @@ FONT_LBL = r"C:\Windows\Fonts\segoeuib.ttf"
 # Pure slate background matching Showcase_Part1..4.gif
 BG_RGB = np.array([45, 49, 57], dtype=np.float32)
 
-# Exact Showcase_Part1..4.gif timing & 2x3 ratio (34f @ 60ms = 16.6667fps, 4 smooth bounce cycles), high-res source 1242x510 auto-fit <= 1980 KB
-CANVAS_W, CANVAS_H = 1242, 510
-CELL_W, CELL_H = 414, 255
-SUB_W, SUB_H = 138, 255
+# Exact Showcase_Part1..4.gif canvas, timing & 2x3 ratio (828x340, 34f @ 60ms = 16.6667fps, 4 smooth bounce cycles, <= 1980 KB)
+CANVAS_W, CANVAS_H = 828, 340
+CELL_W, CELL_H = 276, 170
+SUB_W, SUB_H = 92, 170
+# ONE uniform world-unit camera window for EVERY race (matches RimWorld camera & Showcase_Part1..4 pawn height!)
+UNIFORM_V_MIN, UNIFORM_V_MAX = -0.16, 1.32
 N_FRAMES = 34
 FPS = 1000.0 / 60.0  # Exact 60ms/frame matching Showcase_Part1..4.gif
 MAX_BYTES = 1980 * 1024  # Strictly < 2 MB
@@ -235,24 +237,37 @@ def sample_layer_appendage_deformed(
     return bilinear_sample(arr, src_u * W - 0.5, (1.0 - src_v) * H - 0.5).astype(np.float32)
 
 
-def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES):
+def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES, target_width=None):
     pal = os.path.join(frame_dir, "_pal.png")
-    # Try highest resolution + richest palette first, stepping down cleanly until strictly <= max_bytes (< 2 MB)
-    candidates = [
-        (1242, 160, 4),
-        (1242, 128, 5),
-        (1152, 160, 4),
-        (1152, 128, 5),
-        (1080, 160, 4),
-        (1080, 128, 5),
-        (996,  160, 4),
-        (996,  128, 5),
-        (912,  160, 4),
-        (828,  192, 4),
-        (828,  144, 5),
-    ]
-    last_w, last_colors = 1242, 160
-    for w_t, colors, bayer in candidates:
+    if target_width is not None:
+        candidates = [
+            (target_width, 192, "bayer:bayer_scale=3"),
+            (target_width, 160, "bayer:bayer_scale=2"),
+            (target_width, 160, "none"),
+            (target_width, 128, "none"),
+            (target_width, 112, "none"),
+            (target_width, 96,  "none"),
+            (target_width, 80,  "none"),
+            (target_width, 64,  "none"),
+        ]
+    else:
+        # Try highest resolution + richest palette first, stepping down cleanly until strictly <= max_bytes (< 2 MB)
+        candidates = [
+            (1242, 160, "bayer:bayer_scale=4"),
+            (1242, 128, "bayer:bayer_scale=5"),
+            (1152, 160, "bayer:bayer_scale=4"),
+            (1152, 128, "bayer:bayer_scale=5"),
+            (1080, 160, "bayer:bayer_scale=4"),
+            (1080, 128, "bayer:bayer_scale=5"),
+            (996,  160, "bayer:bayer_scale=4"),
+            (996,  128, "bayer:bayer_scale=5"),
+            (912,  160, "bayer:bayer_scale=4"),
+            (828,  192, "bayer:bayer_scale=4"),
+            (828,  144, "none"),
+            (828,  112, "none"),
+        ]
+    last_w, last_colors = target_width or 1242, 160
+    for w_t, colors, dither in candidates:
         last_w, last_colors = w_t, colors
         vf_scale = f"scale={w_t}:-2:flags=lanczos"
         subprocess.run(
@@ -269,7 +284,7 @@ def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES):
                 "ffmpeg", "-y", "-framerate", f"{fps:.4f}",
                 "-i", os.path.join(frame_dir, "f_%03d.png"),
                 "-i", pal,
-                "-lavfi", f"{vf_scale}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale={bayer}:diff_mode=rectangle",
+                "-lavfi", f"{vf_scale}[x];[x][1:v]paletteuse=dither={dither}:diff_mode=rectangle",
                 out_gif,
             ],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -294,7 +309,10 @@ def assert_no_duplicate_races(parts_dict):
 
 
 # ---------------------------------------------------------------------------
-# Normal 2x3 Full-Clothed Showcase Registry (Workshop-only)
+# Normal 2x3 Full-Clothed Showcase Registry (100% XML Def-Verified Offsets & Scales)
+# Vanilla Female headOffset = (0.10, 0.34) -> Body UV (+0.0667, +0.2267) on East, (0, +0.2267) on South/North.
+# NY_SmeltedLoongBodyBase headOffset = (0.07, 0.42) -> Body UV (+0.0467, +0.2800) on East, (0, +0.2800) on South/North.
+# Aya bodyAddons: alignWithHead=true, offset=(0,-0.33) -> (+0.0667, +0.0067) on East, (0, +0.0067) on South/North.
 # ---------------------------------------------------------------------------
 NORMAL_SHOWCASE_PARTS = {
     "Showcase_Part5": [
@@ -305,20 +323,20 @@ NORMAL_SHOWCASE_PARTS = {
             "apparel": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Apparel\NY_LoongSkirtA\NY_LoongSkirtA",
             "head":    r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\Heads\BlueWhite\SmeltedLoongHeadBW1",
             "hair":    r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\Hairs\NY_LoongHair01",
-            "head_off_v": 0.255,
-            "east_head_off_u": 0.035,
-            "u_range": (0.06, 0.94),
-            "v_range": (-0.04, 1.00),
+            "head_off_v": 0.42 / 1.5,
+            "east_head_off_u": 0.07 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\BodyAttachments\SmeltedLoongTailBW",
                 "scale": 1.0,
+                "align_head": False,
                 "south": {"root": (0.495, 0.385), "tip": (0.155, 0.445), "deg": 8.5, "dual": False},
                 "east":  {"root": (0.405, 0.445), "tip": (0.095, 0.145), "deg": 8.5, "dual": False},
                 "north": {"root": (0.505, 0.385), "tip": (0.845, 0.445), "deg": 8.5, "dual": False},
             },
             "back_addon2": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\BodyAttachments\NY_PeregrineWings\NY_PeregrineWings",
-                "scale": 1.15,
+                "scale": 2.0 / 1.5,  # XML <drawSize>2</drawSize> relative to 1.5 body mesh
+                "align_head": False,
                 "south": {"root": (0.415, 0.555), "tip": (0.055, 0.595), "deg": 6.5, "dual": True},
                 "east":  {"root": (0.415, 0.555), "tip": (0.115, 0.665), "deg": 6.5, "dual": False},
                 "north": {"root": (0.415, 0.555), "tip": (0.055, 0.595), "deg": 6.5, "dual": True},
@@ -335,22 +353,20 @@ NORMAL_SHOWCASE_PARTS = {
             "hair_back": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard_Back1",
             "hair_scale": 2.0,
             "hair_tint": (0.28, 0.29, 0.34),
-            "head_off_v": 0.227,
-            "east_head_off_u": 0.030,
-            "u_range": (0.08, 0.92),
-            "v_range": (0.02, 1.02),
+            "head_off_v": 0.34 / 1.5,
+            "east_head_off_u": 0.10 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Wing\RavenWing_LayerA",
-                "scale": 1.10,
+                "scale": 1.0,  # XML <drawSize>1.0</drawSize>, alignWithHead=false
+                "align_head": False,
                 "south": {"root": (0.395, 0.505), "tip": (0.165, 0.165), "deg": 6.5, "dual": True},
                 "east":  {"root": (0.440, 0.485), "tip": (0.195, 0.205), "deg": 6.5, "dual": False},
                 "north": {"root": (0.395, 0.505), "tip": (0.165, 0.165), "deg": 6.5, "dual": True},
             },
             "front_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Ear\RavenEar_Base",
-                "scale": 1.0,
-                "extra_v": 0.227,
-                "extra_u": 0.0,
+                "scale": 1.0,  # XML <drawSize>1.0</drawSize>, alignWithHead=true, offset=(0,0)
+                "align_head": True,
                 "south": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
                 "east":  {"root": (0.480, 0.500), "tip": (0.402, 0.315), "deg": 8.0, "dual": False},
                 "north": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
@@ -364,16 +380,14 @@ NORMAL_SHOWCASE_PARTS = {
             "head":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Heads\A\SK_H_a",
             "hair":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Hairs\HAR_SK_Hair_1",
             "hair_tint": (0.96, 0.86, 0.90),
-            "head_off_v": 0.227,
-            "east_head_off_u": 0.055,
-            "addon_off_v": 0.007,
-            "east_addon_off_u": 0.020,
-            "u_range": (0.04, 0.96),
-            "v_range": (0.06, 1.08),
+            "head_off_v": 0.34 / 1.5,
+            "east_head_off_u": 0.10 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Tail\SKTail2",
                 "tint": (0.96, 0.86, 0.90),
                 "scale": 1.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.495, 0.420), "tip": (0.240, 0.300), "deg": 9.5, "dual": False},
                 "east":  {"root": (0.435, 0.440), "tip": (0.115, 0.675), "deg": 9.5, "dual": False},
                 "north": {"root": (0.505, 0.420), "tip": (0.760, 0.300), "deg": 9.5, "dual": False},
@@ -382,6 +396,8 @@ NORMAL_SHOWCASE_PARTS = {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Ear\SKEar1",
                 "tint": (0.96, 0.86, 0.90),
                 "scale": 1.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
                 "east":  {"root": (0.520, 0.835), "tip": (0.435, 0.960), "deg": 8.5, "dual": False},
                 "north": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
@@ -395,16 +411,14 @@ NORMAL_SHOWCASE_PARTS = {
             "head":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Heads\A\SK_H_c",
             "hair":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Hairs\HAR_SK_Hair_3",
             "hair_tint": (0.94, 0.84, 0.96),
-            "head_off_v": 0.227,
-            "east_head_off_u": 0.055,
-            "addon_off_v": 0.007,
-            "east_addon_off_u": 0.020,
-            "u_range": (0.00, 1.00),
-            "v_range": (0.04, 1.08),
+            "head_off_v": 0.34 / 1.5,
+            "east_head_off_u": 0.10 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Tail_c\SKTail",
                 "tint": (0.94, 0.84, 0.96),
                 "scale": 1.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.500, 0.340), "tip": (0.500, 0.910), "deg": 8.0, "dual": False},
                 "east":  {"root": (0.470, 0.430), "tip": (0.060, 0.780), "deg": 8.0, "dual": False},
                 "north": {"root": (0.500, 0.310), "tip": (0.500, 0.880), "deg": 8.0, "dual": False},
@@ -413,6 +427,8 @@ NORMAL_SHOWCASE_PARTS = {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Ear_c\SKEar",
                 "tint": (0.94, 0.84, 0.96),
                 "scale": 1.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
                 "east":  {"root": (0.520, 0.835), "tip": (0.435, 0.960), "deg": 8.5, "dual": False},
                 "north": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
@@ -426,15 +442,13 @@ NORMAL_SHOWCASE_PARTS = {
             "head":    r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Heads\A\ZC_H_a",
             "hair":    r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Hairs\HAR_ZC_Hair_1",
             "hair_tint": (0.88, 0.90, 0.96),
-            "head_off_v": 0.227,
-            "east_head_off_u": 0.055,
-            "addon_off_v": 0.007,
-            "east_addon_off_u": 0.015,
-            "u_range": (-0.28, 1.28),
-            "v_range": (-0.02, 1.24),
+            "head_off_v": 0.34 / 1.5,
+            "east_head_off_u": 0.10 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\body_P\Wing\Wing",
                 "scale": 2.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.445, 0.640), "tip": (0.070, 0.450), "deg": 6.5, "dual": True},
                 "east":  {"root": (0.465, 0.620), "tip": (0.065, 0.460), "deg": 6.5, "dual": False},
                 "north": {"root": (0.445, 0.640), "tip": (0.070, 0.450), "deg": 6.5, "dual": True},
@@ -442,6 +456,8 @@ NORMAL_SHOWCASE_PARTS = {
             "front_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\body_P\Horn\Horn",
                 "scale": 2.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "rigid": True,
             },
         },
@@ -453,15 +469,13 @@ NORMAL_SHOWCASE_PARTS = {
             "head":    r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Heads\A\Head_a",
             "hair":    r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Hairs\HAR_OT_Hair_1",
             "hair_tint": (0.92, 0.94, 0.98),
-            "head_off_v": 0.227,
-            "east_head_off_u": 0.065,
-            "addon_off_v": 0.007,
-            "east_addon_off_u": 0.025,
-            "u_range": (-0.06, 1.06),
-            "v_range": (0.04, 1.12),
+            "head_off_v": 0.34 / 1.5,
+            "east_head_off_u": 0.10 / 1.5,
             "back_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\body_P\Wing\OTWing",
                 "scale": 2.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "south": {"root": (0.455, 0.505), "tip": (0.265, 0.395), "deg": 7.0, "dual": True},
                 "east":  {"root": (0.485, 0.500), "tip": (0.300, 0.400), "deg": 7.0, "dual": False},
                 "north": {"root": (0.455, 0.505), "tip": (0.265, 0.395), "deg": 7.0, "dual": True},
@@ -469,6 +483,8 @@ NORMAL_SHOWCASE_PARTS = {
             "front_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\body_P\Horn\OTHorn",
                 "scale": 2.0,
+                "align_head": True,
+                "extra_v": -0.33 / 1.5,
                 "rigid": True,
             },
         },
@@ -476,37 +492,38 @@ NORMAL_SHOWCASE_PARTS = {
 }
 
 
-def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
+def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, return_rgba=False):
     amp = AMP_SCALES.get(cfg["band"], 0.94)
-    # Exact Showcase_Part1..4.gif motion: pure smooth vertical sinusoidal bounce (~+-0.0085 UV, ZERO tilt!)
-    # Chest/apparel & appendages lag behind this vertical bounce by ~0.55 rad.
+    # Exact Showcase_Part1..4.gif motion: pure smooth vertical sinusoidal bounce (~+-0.0095 UV, ZERO tilt!)
     bob_v = -math.sin(phase) * 0.0095
     wug = wu
     wvb = wv - bob_v
 
     head_off_u = cfg.get("east_head_off_u", 0.0) if facing == "east" else 0.0
     head_off_v = cfg.get("head_off_v", 0.0)
-    addon_off_u = cfg.get("east_addon_off_u", 0.0) if facing == "east" else 0.0
-    addon_off_v = cfg.get("addon_off_v", 0.0)
     hair_scale = cfg.get("hair_scale", 1.0)
 
-    canvas = np.zeros((SUB_H, SUB_W, 4), dtype=np.float32)
+    canvas = np.zeros((wu.shape[0], wu.shape[1], 4), dtype=np.float32)
 
     def draw_addon(key, meta):
         arr = loaded_f.get(key)
         if arr is None or meta is None:
             return
+        # Exact HAR alignWithHead rule: if align_head=True, base is Head center; else Body center (0,0)
+        base_u = head_off_u if meta.get("align_head", False) else 0.0
+        base_v = head_off_v if meta.get("align_head", False) else 0.0
+        off_u = base_u + meta.get("extra_u", 0.0)
+        off_v = base_v + meta.get("extra_v", 0.0)
         if meta.get("rigid"):
-            lay = sample_layer_static(arr, wug, wvb, addon_off_u, addon_off_v, meta.get("scale", 1.0))
+            lay = sample_layer_static(arr, wug, wvb, off_u, off_v, meta.get("scale", 1.0))
         else:
             rig = meta.get(facing)
             if rig is None:
-                lay = sample_layer_static(arr, wug, wvb, addon_off_u, addon_off_v, meta.get("scale", 1.0))
+                lay = sample_layer_static(arr, wug, wvb, off_u, off_v, meta.get("scale", 1.0))
             else:
                 lay = sample_layer_appendage_deformed(
                     arr, wug, wvb,
-                    addon_off_u + meta.get("extra_u", 0.0),
-                    addon_off_v + meta.get("extra_v", 0.0),
+                    off_u, off_v,
                     meta.get("scale", 1.0),
                     rig["root"], rig["tip"], rig["deg"],
                     phase * 0.5, dual_sym=rig.get("dual", False),
@@ -552,6 +569,8 @@ def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
         draw_addon("back_addon2", cfg.get("back_addon2"))
         draw_addon("back_addon", cfg.get("back_addon"))
 
+    if return_rgba:
+        return canvas
     alpha = canvas[..., 3:4] / 255.0
     rgb = canvas[..., :3] * alpha + BG_RGB * (1.0 - alpha)
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
@@ -567,29 +586,22 @@ def build_normal_parts(part_filter=None):
         if part_filter and part_name != part_filter:
             continue
 
-        fdir = os.path.join(TMP_DIR, part_name)
-        shutil.rmtree(fdir, ignore_errors=True)
+        fdir = os.path.join(TMP_DIR, f"{part_name}_{os.getpid()}")
         os.makedirs(fdir, exist_ok=True)
+
+        # ONE uniform world-unit camera window shared by ALL 6 races -> identical pawn resolution/scale everywhere!
+        v0, v1 = UNIFORM_V_MIN, UNIFORM_V_MAX
+        v_span = v1 - v0
+        # Render each facing on a wide buffer (1.6x SUB_W) so wide wings never clip, then composite cleanly onto CELL_W x CELL_H
+        render_w = int(round(SUB_W * 1.6))
+        u_span = v_span * (render_w / CELL_H)
+        u0, u1 = 0.5 - 0.5 * u_span, 0.5 + 0.5 * u_span
+        u_lin = np.linspace(u0, u1, render_w, endpoint=False) + 0.5 * (u1 - u0) / render_w
+        v_lin = np.linspace(v1, v0, CELL_H, endpoint=False) - 0.5 * (v1 - v0) / CELL_H
+        wu, wv = np.meshgrid(u_lin, v_lin)
 
         prepped = []
         for cfg in race_cfgs:
-            u0, u1 = cfg.get("u_range", (0.04, 0.96))
-            v0, v1 = cfg.get("v_range", (0.02, 1.08))
-            u_span, v_span = u1 - u0, v1 - v0
-            target_ratio = SUB_W / SUB_H
-            if (u_span / v_span) < target_ratio:
-                new_u = v_span * target_ratio
-                uc = 0.5 * (u0 + u1)
-                u0, u1 = uc - 0.5 * new_u, uc + 0.5 * new_u
-            else:
-                new_v = u_span / target_ratio
-                vc = 0.5 * (v0 + v1)
-                v0, v1 = vc - 0.5 * new_v, vc + 0.5 * new_v
-
-            u_lin = np.linspace(u0, u1, SUB_W, endpoint=False) + 0.5 * (u1 - u0) / SUB_W
-            v_lin = np.linspace(v1, v0, SUB_H, endpoint=False) - 0.5 * (v1 - v0) / SUB_H
-            wu, wv = np.meshgrid(u_lin, v_lin)
-
             loaded = {}
             for f in ("south", "east", "north"):
                 d = {
@@ -605,7 +617,7 @@ def build_normal_parts(part_filter=None):
                     if am:
                         d[ak] = load_rgba_opt(am["path"], f, tint=am.get("tint"))
                 loaded[f] = d
-            prepped.append((cfg, specs[cfg["band"]], loaded, wu, wv))
+            prepped.append((cfg, specs[cfg["band"]], loaded))
 
         n = len(prepped)
         if n == 6:
@@ -616,19 +628,35 @@ def build_normal_parts(part_filter=None):
         else:
             slots = [(c * CELL_W, r * CELL_H) for r in range(2) for c in range(3)][:n]
 
+        # Exact Showcase_Part1..4 facing x-centers inside CELL_W (0.21, 0.50, 0.79)
+        facing_x_centers = [int(round(CELL_W * 0.21)), CELL_W // 2, int(round(CELL_W * 0.79))]
+
         for fi in range(N_FRAMES):
             # 4 smooth vertical bounce cycles in 34 frames @ 60ms = exact Showcase_Part1..4.gif cadence!
             phase = (fi / N_FRAMES) * math.pi * 8.0
-            canvas = Image.new("RGB", (CANVAS_W, CANVAS_H), tuple(int(x) for x in BG_RGB))
-            for idx, (cfg, spec, loaded, wu, wv) in enumerate(prepped):
+            full_arr = np.broadcast_to(BG_RGB, (CANVAS_H, CANVAS_W, 3)).copy()
+            for idx, (cfg, spec, loaded) in enumerate(prepped):
                 cx, cy = slots[idx]
+                cell_rgba = np.zeros((CELL_H, CELL_W, 4), dtype=np.float32)
                 for s_idx, f in enumerate(("south", "east", "north")):
-                    sub_im = render_normal_sub_pawn(loaded[f], cfg, spec, f, phase + s_idx * 0.25, wu, wv)
-                    canvas.paste(sub_im, (cx + s_idx * SUB_W, cy))
-            canvas.save(os.path.join(fdir, f"f_{fi:03d}.png"))
+                    sub_rgba = render_normal_sub_pawn(loaded[f], cfg, spec, f, phase + s_idx * 0.25, wu, wv, return_rgba=True)
+                    x_dst0 = facing_x_centers[s_idx] - render_w // 2
+                    x_src0 = max(0, -x_dst0)
+                    x_dst_clamped0 = max(0, x_dst0)
+                    x_dst_clamped1 = min(CELL_W, x_dst0 + render_w)
+                    w_copy = x_dst_clamped1 - x_dst_clamped0
+                    if w_copy > 0:
+                        cell_rgba[:, x_dst_clamped0:x_dst_clamped1] = alpha_over(
+                            cell_rgba[:, x_dst_clamped0:x_dst_clamped1],
+                            sub_rgba[:, x_src0:x_src0 + w_copy],
+                        )
+                a = cell_rgba[..., 3:4] / 255.0
+                full_arr[cy:cy + CELL_H, cx:cx + CELL_W] = cell_rgba[..., :3] * a + BG_RGB * (1.0 - a)
+            Image.fromarray(np.clip(full_arr, 0, 255).astype(np.uint8), "RGB").save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
         out_gif = os.path.join(NORMAL_OUT_DIR, f"{part_name}.gif")
-        w_out, colors, sz = encode_gif_under_limit(fdir, out_gif, fps=FPS, max_bytes=MAX_BYTES)
+        # Lock Normal showcase output to exact Showcase_Part1..4.gif resolution (828x340)
+        w_out, colors, sz = encode_gif_under_limit(fdir, out_gif, fps=FPS, max_bytes=MAX_BYTES, target_width=828)
         im_out = Image.open(out_gif)
         print(f"[NORMAL] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f c={colors} {sz/1024:.1f} KB | {[c['label'] for c in race_cfgs]}")
 
@@ -928,8 +956,7 @@ def build_sa0_parts(part_filter=None):
         part_name = f"SA0_Showcase_Part{part_idx}"
         if part_filter and part_name != part_filter:
             continue
-        fdir = os.path.join(TMP_DIR, part_name)
-        shutil.rmtree(fdir, ignore_errors=True)
+        fdir = os.path.join(ROOT, "_calib_tools", f"_tmp_sa0_{os.getpid()}", part_name)
         os.makedirs(fdir, exist_ok=True)
 
         prepped = []
@@ -973,13 +1000,20 @@ def build_sa0_parts(part_filter=None):
                 v_lin = np.linspace(v1, v0, SUB_S, endpoint=False) - 0.5 * (v1 - v0) / SUB_S
                 wu, wv = np.meshgrid(u_lin, v_lin)
 
-                head_crop = sample_layer_static(head_arr, wu, wv, head_off_u, head_off_v, head_ratio)
-                hair_crop = sample_layer_static(hair_arr, wu, wv, head_off_u, head_off_v, head_ratio) if hair_arr is not None else None
-                entry[f] = {"merged": merged_torso, "wu": wu, "wv": wv, "head_crop": head_crop, "hair_crop": hair_crop}
+                entry[f] = {
+                    "merged": merged_torso,
+                    "head": head_arr,
+                    "hair": hair_arr,
+                    "head_off_u": head_off_u,
+                    "head_off_v": head_off_v,
+                    "head_ratio": head_ratio,
+                    "wu": wu,
+                    "wv": wv,
+                }
             prepped.append((label, spec, entry, cup_scale))
 
-        for fi in range(20):
-            phase = 2.0 * math.pi * fi / 20
+        for fi in range(N_FRAMES):
+            phase = (fi / N_FRAMES) * math.pi * 4.0
             canvas = Image.new("RGB", (CW, CH), (38, 42, 50))
             d = ImageDraw.Draw(canvas)
             d.rectangle([0, 0, CW - 1, TOP_H - 1], fill=(28, 32, 40))
@@ -996,12 +1030,25 @@ def build_sa0_parts(part_filter=None):
                 y0 = TOP_H + gap_y + row * (CELL_H_S + gap_y)
                 d.rectangle([x0, y0, x0 + CELL_W_S - 1, y0 + CELL_H_S - 1], fill=(46, 50, 58), outline=(74, 82, 96), width=2)
                 view_y = y0 + 56 + (CELL_H_S - 56 - SUB_S) // 2
+                # Identical RimWorld walking gait as render_normal_sub_pawn (vertical hop-step + 2.8deg feet-pivot tilt)
+                p_cell = phase + idx * 0.45
+                stride = p_cell * 0.5
+                bob_v = (abs(math.sin(stride)) - 0.5) * 0.022
+                tilt_rad = math.sin(stride) * math.radians(2.8)
+                ct, st = math.cos(-tilt_rad), math.sin(-tilt_rad)
+                piv_u, piv_v = 0.50, 0.14
+
                 for s_idx, f in enumerate(("south", "east")):
                     ef = entry[f]
-                    c_arr = sample_layer_chest_deformed(ef["merged"], ef["wu"], ef["wv"], spec, f, phase, cup_scale)
-                    c_arr = alpha_over(c_arr, ef["head_crop"])
-                    if ef["hair_crop"] is not None:
-                        c_arr = alpha_over(c_arr, ef["hair_crop"])
+                    du_p = ef["wu"] - piv_u
+                    dv_p = (ef["wv"] - bob_v) - piv_v
+                    wug = piv_u + ct * du_p - st * dv_p
+                    wvb = piv_v + st * du_p + ct * dv_p
+
+                    c_arr = sample_layer_chest_deformed(ef["merged"], wug, wvb, spec, f, p_cell, cup_scale)
+                    c_arr = alpha_over(c_arr, sample_layer_static(ef["head"], wug, wvb, ef["head_off_u"], ef["head_off_v"], ef["head_ratio"]))
+                    if ef["hair"] is not None:
+                        c_arr = alpha_over(c_arr, sample_layer_static(ef["hair"], wug, wvb, ef["head_off_u"], ef["head_off_v"], ef["head_ratio"]))
                     a = c_arr[..., 3:4] / 255.0
                     rgb = c_arr[..., :3] * a + BG_RGB * (1.0 - a)
                     canvas.paste(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB"), (x0 + 8 + s_idx * (SUB_S + 4), view_y))
@@ -1011,17 +1058,17 @@ def build_sa0_parts(part_filter=None):
 
             d.rectangle([0, CH - BOT_H, CW - 1, CH - 1], fill=(28, 32, 40))
             d.line([(0, CH - BOT_H), (CW, CH - BOT_H)], fill=(92, 104, 122), width=3)
-            ftr = "1920x1080 HD  |  UNIFIED BUILD_GIFS.PY  |  100% IDENTICAL C# STATIC CALIBRATION"
+            ftr = "1920x1080 HD  |  UNIFIED BUILD_GIFS.PY  |  100% IDENTICAL C# STATIC CALIBRATION + WALKING GAIT"
             fb = d.textbbox((0, 0), ftr, font=font_ftr)
             d.text(((CW - (fb[2] - fb[0])) // 2, CH - BOT_H + (BOT_H - (fb[3] - fb[1])) // 2 - fb[1]), ftr, font=font_ftr, fill=(176, 186, 202))
             canvas.save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
         out_gif = os.path.join(SA0_OUT_DIR, f"{part_name}.gif")
         pal = os.path.join(fdir, "_pal.png")
-        subprocess.run(["ffmpeg", "-y", "-framerate", "12", "-i", os.path.join(fdir, "f_%03d.png"), "-vf", "palettegen=max_colors=256:stats_mode=diff", pal], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["ffmpeg", "-y", "-framerate", "12", "-i", os.path.join(fdir, "f_%03d.png"), "-i", pal, "-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle", out_gif], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["ffmpeg", "-y", "-framerate", f"{FPS:.4f}", "-i", os.path.join(fdir, "f_%03d.png"), "-vf", "palettegen=max_colors=256:stats_mode=diff", pal], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["ffmpeg", "-y", "-framerate", f"{FPS:.4f}", "-i", os.path.join(fdir, "f_%03d.png"), "-i", pal, "-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle", out_gif], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         im_out = Image.open(out_gif)
-        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} 20f {os.path.getsize(out_gif)/1024:.1f} KB")
+        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f {os.path.getsize(out_gif)/1024:.1f} KB")
 
 
 def main():
