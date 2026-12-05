@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <EarTailSway_Category>Body Soft Physics</EarTailSway_Category>
+  <EarTailSway_Enabled>Enable Body Soft Physics</EarTailSway_Enabled>
+  <EarTailSway_EnabledDesc>Enable soft-body motion for ears, tails, wings, gills, antennae, and proportioned chest dynamics across active races.</EarTailSway_EnabledDesc>
+  <EarTailSway_GlobalAmplitude>Global Sway Amplitude</EarTailSway_GlobalAmplitude>
+  <EarTailSway_GlobalAmplitudeDesc>Scale overall sway and elasticity amplitude across all active races and parts.</EarTailSway_GlobalAmplitudeDesc>
+  <EarTailSway_AffectedByWind>Affected by Wind</EarTailSway_AffectedByWind>
+  <EarTailSway_AffectedByWindDesc>Allow outdoor ears, tails, wings, gills, and antennae to sway with map wind speed and direction.</EarTailSway_AffectedByWindDesc>
+  <EarTailSway_AffectedByInertia>Affected by Inertia</EarTailSway_AffectedByInertia>
+  <EarTailSway_AffectedByInertiaDesc>Allow walking, stopping, turning, and recoil inertia to drive appendage sway and chest bounce.</EarTailSway_AffectedByInertiaDesc>
+  <EarTailSway_ShelterUnderRoof>Attenuate Wind Indoors</EarTailSway_ShelterUnderRoof>
+  <EarTailSway_ShelterUnderRoofDesc>Automatically reduce wind sway when standing under a roof.</EarTailSway_ShelterUnderRoofDesc>
+  <EarTailSway_IdleFlick>Subtle Idle Twitch</EarTailSway_IdleFlick>
+  <EarTailSway_IdleFlickDesc>Add occasional gentle ear perks and tail tip motion while idle.</EarTailSway_IdleFlickDesc>
+  <EarTailSway_MihoBreastEnabled>Enable Chest Physics</EarTailSway_MihoBreastEnabled>
+  <EarTailSway_MihoBreastEnabledDesc>Enable proportioned soft-body chest physics across adult female races; uncheck to globally disable all chest physics.</EarTailSway_MihoBreastEnabledDesc>
+  <EarTailSway_DisableChestInRigidArmor>Lock Chest in Rigid Armor</EarTailSway_DisableChestInRigidArmor>
+  <EarTailSway_DisableChestInRigidArmorDesc>Automatically locks chest physics when wearing rigid plate, flak, or power armor while keeping soft silk and fur outfits flexible.</EarTailSway_DisableChestInRigidArmorDesc>
+  <EarTailSway_MihoApparelTransmission>Apparel Motion Ratio</EarTailSway_MihoApparelTransmission>
+  <EarTailSway_PerformanceMode>Distant View Performance Mode</EarTailSway_PerformanceMode>
+  <EarTailSway_PerformanceModeDesc>Automatically eases update rate when zoomed out over the colony to save performance while keeping full smoothness up close.</EarTailSway_PerformanceModeDesc>
+  <EarTailSway_ResetDefaults>Reset Defaults</EarTailSway_ResetDefaults>
+
+  <EarTailSway_ActiveRaceModsHeader>Loaded &amp; Active Race Mods ({0})</EarTailSway_ActiveRaceModsHeader>
+  <EarTailSway_ClickRaceModHint>Click an entry to adjust part amplitudes</EarTailSway_ClickRaceModHint>
+  <EarTailSway_NoActiveRaceMods>No active alien race mods or Biotech xenotype features detected.</EarTailSway_NoActiveRaceMods>
+  <EarTailSway_BiotechEntryName>Biotech Xenotype Features</EarTailSway_BiotechEntryName>
+
+  <EarTailSway_Status_Active>Active</EarTailSway_Status_Active>
+  <EarTailSway_Status_Custom>Adjusted</EarTailSway_Status_Custom>
+  <EarTailSway_Status_Disabled>Disabled</EarTailSway_Status_Disabled>
+
+  <EarTailSway_Part_Ears>Ears</EarTailSway_Part_Ears>
+  <EarTailSway_Part_Gills>Head Gills</EarTailSway_Part_Gills>
+  <EarTailSway_Part_Antennae>Antennae</EarTailSway_Part_Antennae>
+  <EarTailSway_Part_HeadFins>Head Fins</EarTailSway_Part_HeadFins>
+  <EarTailSway_Part_Tail>Tail</EarTailSway_Part_Tail>
+  <EarTailSway_Part_Tentacles>Back Tentacles</EarTailSway_Part_Tentacles>
+  <EarTailSway_Part_Wings>Wings</EarTailSway_Part_Wings>
+  <EarTailSway_Part_Ahoge>Ahoge</EarTailSway_Part_Ahoge>
+  <EarTailSway_Part_Chest>Chest Dynamics</EarTailSway_Part_Chest>
+
+  <EarTailSway_RacePopup_Enabled>Enable physics for this race</EarTailSway_RacePopup_Enabled>
+  <EarTailSway_RacePopup_Overall>Race Overall Amplitude</EarTailSway_RacePopup_Overall>
+  <EarTailSway_RacePopup_PartFormat>{0} Amplitude</EarTailSway_RacePopup_PartFormat>
+  <EarTailSway_RacePopup_PartGloballyOff>{0} Amplitude (Globally Off)</EarTailSway_RacePopup_PartGloballyOff>
+  <EarTailSway_RacePopup_Reset>Reset</EarTailSway_RacePopup_Reset>
+  <EarTailSway_RacePopup_Confirm>Confirm</EarTailSway_RacePopup_Confirm>
+</LanguageData>

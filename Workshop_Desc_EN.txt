@@ -1,0 +1,32 @@
+Adds natural soft-body physics to popular alien races and vanilla Biotech xenotype features.
+
+[h1]Key Features[/h1]
+
+[b]• Wind & Inertia Appendage Sway[/b]
+Ears, tails, wings, head gills/fins, antennae, back tentacles, and ahoge naturally react to map wind direction/speed, walking gait, sudden stops, and turning inertia.
+[img]https://images.steamusercontent.com/ugc/13824097303774843491/F7C0A02B05BF3C48A8C96574FF0550B33D305F89/[/img]
+
+[b]• Indoor Wind Attenuation & Idle Twitch[/b]
+Automatically reduces wind sway under roofs/indoors, with subtle occasional ear perks and tail tip flicks while idle.
+
+[b]• Proportioned Chest & Apparel Dynamics[/b]
+Provides tiered adult female chest elasticity calibrated to each race's body proportions, with synchronized daily apparel motion.
+[img]https://images.steamusercontent.com/ugc/11440220976276665902/6957A1546D5788460C8736BA722C327F5B042B63/[/img]
+
+[b]• Multi-Race Showcase (2x3 Grids)[/b]
+[img]https://images.steamusercontent.com/ugc/17278328053072083794/D6CF54B518EF1B11926FAA4ACCC8C753128C0730/[/img]
+[img]https://images.steamusercontent.com/ugc/16112275427792914942/B699590C43B59ADCCC376E828924DDF499BB3462/[/img]
+[img]https://images.steamusercontent.com/ugc/13317485573038435549/E3E622A77200EB45EADC36804E674CFA4BC8D992/[/img]
+[img]https://images.steamusercontent.com/ugc/14242927440633746918/8A8696C235E9D08E0E3497D2DA544D567E3BC85F/[/img]
+
+[b]• Per-Race & Per-Part Mod Settings[/b]
+Automatically detects loaded race mods and lets you toggle or fine-tune amplitudes individually per race and per part (ears, tail, wings, ahoge, chest, and apparel ratio).
+
+[h1]Supported Races[/h1]
+Ratkin, Milira, Miho, Kiiro, Yuran, Rabbie, Dragonian, Axolotl (MoeLotl), Moyo, Wolfein, Maru, Mincho, Cinders, Epona, Mugirl, Moosesian, Vigil, Korossa, Tailin, Koelime, Nivarian, Monolyn, Kurin, Raven, and vanilla Biotech xenotype features.
+
+[h1]Requirements & Compatibility[/h1]
+[list]
+[*]Requires: Harmony only (Humanoid Alien Races is completely optional — works out of the box with vanilla Biotech too).
+[*]Purely visual/rendering layer — safe to add to or remove from existing saves at any time.
+[/list]

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Body Soft Physics</name>
+  <author>Sideria</author>
+  <packageId>sideria.bodyphysics</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+    <li>Ludeon.RimWorld</li>
+    <li>Ludeon.RimWorld.Biotech</li>
+    <li>erdelf.humanoidalienraces</li>
+    <li>Solaris.RatkinRaceMod</li>
+    <li>fxz.Solaris.RatkinRaceMod.odyssey</li>
+    <li>Ancot.MiliraRace</li>
+    <li>miho.fortifiedoutremer</li>
+    <li>RH.MihoRetextured</li>
+    <li>Ancot.KiiroRace</li>
+    <li>RooAndGloomy.YuranRaceMod</li>
+    <li>RunneLatki.RabbieRaceMod</li>
+    <li>RooAndGloomy.DragonianRaceMod</li>
+    <li>HenTaiLoliTeam.Axolotl</li>
+    <li>Nemonian.MY2.Beta</li>
+    <li>MelonDove.WolfeinRace</li>
+    <li>VAMV.MaruRaceMod</li>
+    <li>SutSutMan.MinchoTheMintChocoSlimeHARver</li>
+    <li>BreadMo.Cinders</li>
+    <li>Epona.EponaDynasticRise</li>
+    <li>HAR.MugirlRace</li>
+    <li>misstalls.VigilRacemodMain</li>
+    <li>gyun.0.6.3.1</li>
+    <li>LepechandEusro.Tailin</li>
+    <li>Draconis.Koelime</li>
+    <li>keeptpa.NivarianRace</li>
+    <li>ASEL.MonolynRace</li>
+    <li>Seioch.Kurin.HAR</li>
+    <li>WaffelF.MoosesianRace</li>
+    <li>MoosesianRace.Clothes.fix</li>
+    <li>ZuoYao.RavenRace</li>
+    <li>Ayameduki.AyaRacePremise</li>
+    <li>Ayameduki.HARSilkiera</li>
+    <li>Ayameduki.HARZoichor</li>
+    <li>Ayameduki.HAROuterm</li>
+  </loadAfter>
+  <description>为主流异种族与原版生物科技基因特征提供自然的身体动态物理效果：
+
+【核心特性】
+• 附肢风力与惯性摆动：双耳、尾巴、羽翼、头鳍/外鳃、触角、背触须与呆毛会随地图风向风速、移动步态、急停与转身惯性自然摆动。
+• 室内气流衰减与静息微动：处于屋顶下或室内时自动收敛风吹幅度；站立休憩时偶发轻柔的耳尖微动与尾尖轻拂。
+• 分级胸部弹性与服饰联动：按各族成年女性身形比例提供分级胸部弹性物理，并支持日常服饰同步联动。
+• 精细化模组设置：自动识别当前已加载的异种族，支持按种族、按部位（双耳、尾巴、羽翼、呆毛、胸部等）单独开关或微调幅度，以及调节日常服饰联动比例。
+
+【已适配种族】
+鼠族、米莉拉、美狐、绮罗、悠兰、月兔、龙人、萌螈、茉约、沃芬、玛鲁、珉巧、烟烬、艾波娜、雪牛娘、驼鹿娘、卫戒、科罗莎、泰临、珂莉姆、涅瓦莲、墨诺灵、魅狐、渡鸦族，以及原版生物科技（Biotech）基因特征。
+
+【前置与兼容性】
+• 仅需前置模组：Harmony（无需强依赖 HAR，纯原版生物科技也可直接启用）。
+• 本模组为纯渲染层物理表现，可安全随时加入或移出存档。</description>
+</ModMetaData>

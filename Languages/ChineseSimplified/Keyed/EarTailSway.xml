@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <EarTailSway_Category>身体动态物理</EarTailSway_Category>
+  <EarTailSway_Enabled>启用身体动态物理</EarTailSway_Enabled>
+  <EarTailSway_EnabledDesc>开启已适配异种族与基因特征的双耳、尾巴、羽翼、头鳍、触角与胸部自然动态摆动。</EarTailSway_EnabledDesc>
+  <EarTailSway_GlobalAmplitude>全局摇动幅度</EarTailSway_GlobalAmplitude>
+  <EarTailSway_GlobalAmplitudeDesc>统一缩放所有种族与部位的整体摆动与弹性幅度。</EarTailSway_GlobalAmplitudeDesc>
+  <EarTailSway_AffectedByWind>受风力影响</EarTailSway_AffectedByWind>
+  <EarTailSway_AffectedByWindDesc>开启后，露天环境下的耳、尾、羽翼、头鳍与触角会随地图风速与风向自然起伏。</EarTailSway_AffectedByWindDesc>
+  <EarTailSway_AffectedByInertia>受惯性影响</EarTailSway_AffectedByInertia>
+  <EarTailSway_AffectedByInertiaDesc>开启后，移动、急停、转身与动作冲击会带动各部位产生随动与弹性起伏。</EarTailSway_AffectedByInertiaDesc>
+  <EarTailSway_ShelterUnderRoof>室内屋顶减弱风力</EarTailSway_ShelterUnderRoof>
+  <EarTailSway_ShelterUnderRoofDesc>处于屋顶下或室内时自动收敛风吹幅度，仅保留轻微气流效果。</EarTailSway_ShelterUnderRoofDesc>
+  <EarTailSway_IdleFlick>静息偶发灵动微动</EarTailSway_IdleFlick>
+  <EarTailSway_IdleFlickDesc>站立休憩时偶发轻柔的耳尖微动与尾尖轻拂。</EarTailSway_IdleFlickDesc>
+  <EarTailSway_MihoBreastEnabled>启用胸部物理</EarTailSway_MihoBreastEnabled>
+  <EarTailSway_MihoBreastEnabledDesc>开启后按各种族成年女性身形比例启用胸部弹性物理；取消勾选可整体关闭所有种族的胸部物理。</EarTailSway_MihoBreastEnabledDesc>
+  <EarTailSway_DisableChestInRigidArmor>硬质护甲禁用胸部物理</EarTailSway_DisableChestInRigidArmor>
+  <EarTailSway_DisableChestInRigidArmorDesc>自动识别金属板甲、防弹衣与动力甲等硬质护甲并锁定胸部物理，同时保留丝绸、毛皮等柔软高护甲服饰的正常弹性。</EarTailSway_DisableChestInRigidArmorDesc>
+  <EarTailSway_MihoApparelTransmission>日常服饰联动比例</EarTailSway_MihoApparelTransmission>
+  <EarTailSway_PerformanceMode>远景性能模式</EarTailSway_PerformanceMode>
+  <EarTailSway_PerformanceModeDesc>拉远视角浏览殖民地全貌时，适当放缓更新频率以进一步节省性能开销；拉近查看角色时仍保持完整流畅度。</EarTailSway_PerformanceModeDesc>
+  <EarTailSway_ResetDefaults>恢复默认设置</EarTailSway_ResetDefaults>
+
+  <EarTailSway_ActiveRaceModsHeader>已加载并生效的种族模组（{0}）</EarTailSway_ActiveRaceModsHeader>
+  <EarTailSway_ClickRaceModHint>点击条目可单独调整部位幅度</EarTailSway_ClickRaceModHint>
+  <EarTailSway_NoActiveRaceMods>当前未检测到已生效的异种族或生物科技基因特征。</EarTailSway_NoActiveRaceMods>
+  <EarTailSway_BiotechEntryName>原版生物科技基因特征</EarTailSway_BiotechEntryName>
+
+  <EarTailSway_Status_Active>已生效</EarTailSway_Status_Active>
+  <EarTailSway_Status_Custom>已调整</EarTailSway_Status_Custom>
+  <EarTailSway_Status_Disabled>已禁用</EarTailSway_Status_Disabled>
+
+  <EarTailSway_Part_Ears>双耳</EarTailSway_Part_Ears>
+  <EarTailSway_Part_Gills>头鳍 / 外鳃</EarTailSway_Part_Gills>
+  <EarTailSway_Part_Antennae>触角</EarTailSway_Part_Antennae>
+  <EarTailSway_Part_HeadFins>头鳍</EarTailSway_Part_HeadFins>
+  <EarTailSway_Part_Tail>尾巴</EarTailSway_Part_Tail>
+  <EarTailSway_Part_Tentacles>背触须</EarTailSway_Part_Tentacles>
+  <EarTailSway_Part_Wings>羽翼</EarTailSway_Part_Wings>
+  <EarTailSway_Part_Ahoge>呆毛</EarTailSway_Part_Ahoge>
+  <EarTailSway_Part_Chest>胸部弹性</EarTailSway_Part_Chest>
+
+  <EarTailSway_RacePopup_Enabled>启用该种族动态物理</EarTailSway_RacePopup_Enabled>
+  <EarTailSway_RacePopup_Overall>该种族总体幅度</EarTailSway_RacePopup_Overall>
+  <EarTailSway_RacePopup_PartFormat>{0}幅度</EarTailSway_RacePopup_PartFormat>
+  <EarTailSway_RacePopup_PartGloballyOff>{0}幅度（已全局关闭）</EarTailSway_RacePopup_PartGloballyOff>
+  <EarTailSway_RacePopup_Reset>恢复默认</EarTailSway_RacePopup_Reset>
+  <EarTailSway_RacePopup_Confirm>确定</EarTailSway_RacePopup_Confirm>
+</LanguageData>

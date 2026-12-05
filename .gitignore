@@ -1,0 +1,24 @@
+# GIF preview & calibration assets (organized into GIFs/Normal and GIFs/SA0)
+GIFs/
+*.gif
+
+# Local third-party reference mods & temporary calibration artifacts
+_sa0_mods/
+_sa0_tmp/
+_calib_tools/sheets/
+_calib_tools/strips/
+_calib_tools/_tmp_*/
+__pycache__/
+*.pyc
+
+# Build & IDE artifacts
+Source/**/bin/
+Source/**/obj/
+*.pdb
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+.DS_Store
