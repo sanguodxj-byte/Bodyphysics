@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 CS_PATH = r"D:\rimmod\Bodyphysics\Source\RatkinMihoEarTailSway\MihoBreastTopology.cs"
 OUT_DIR = r"D:\rimmod\Bodyphysics\_calib_tools\sheets"
-GIF_DIR = r"D:\rimmod\Bodyphysics\GIFs\Normal\Calibration_GIFs"
+GIF_DIR = r"D:\rimmod\Bodyphysics\GIFs\Normal"
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(GIF_DIR, exist_ok=True)
 
