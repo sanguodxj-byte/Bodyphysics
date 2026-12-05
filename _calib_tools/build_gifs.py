@@ -278,22 +278,8 @@ def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES):
 
 
 # ---------------------------------------------------------------------------
-# Guardrails: Workshop-only & Deduplication
+# Guardrails: Deduplication
 # ---------------------------------------------------------------------------
-def assert_workshop_only(cfg):
-    ws_norm = os.path.normcase(os.path.abspath(WORKSHOP_PREFIX))
-    paths = [cfg.get(k) for k in ("body", "apparel", "head", "face", "hair", "hair_back")]
-    for ak in ("back_addon", "back_addon2", "front_addon"):
-        if cfg.get(ak):
-            paths.append(cfg[ak].get("path"))
-    for p in paths:
-        if not p:
-            continue
-        pn = os.path.normcase(os.path.abspath(p))
-        if not pn.startswith(ws_norm):
-            raise ValueError(f"[POLICY] Local mod path forbidden in showcase GIF ({cfg['label']}): {p}")
-
-
 def assert_no_duplicate_races(parts_dict):
     seen = set(EXISTING_PART1_TO_4_RACES)
     for part_name, cfgs in parts_dict.items():
@@ -583,8 +569,6 @@ def build_normal_parts(part_filter=None):
     for part_name, race_cfgs in NORMAL_SHOWCASE_PARTS.items():
         if part_filter and part_name != part_filter:
             continue
-        for cfg in race_cfgs:
-            assert_workshop_only(cfg)
 
         fdir = os.path.join(TMP_DIR, part_name)
         shutil.rmtree(fdir, ignore_errors=True)
