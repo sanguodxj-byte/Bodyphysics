@@ -13,13 +13,13 @@ OUT_DIR = r"D:\rimmod\Bodyphysics\GIFs\Normal"
 TMP_DIR = r"D:\rimmod\Bodyphysics\_calib_tools\_tmp_showcase_2x3"
 BG_RGB = np.array([45, 49, 57], dtype=np.float32)
 
-# Exact Showcase_Part1..4.gif geometry: 828x340, 2 rows x 3 cols (276x170/cell), 3 facings (South, East, North) per cell, 34 frames @ 60ms
-CANVAS_W, CANVAS_H = 828, 340
-CELL_W, CELL_H = 276, 170
-SUB_W, SUB_H = 92, 170
-N_FRAMES = 34
-FPS = 1000.0 / 60.0  # 16.6667 fps (60ms per frame)
-MAX_BYTES = 1900 * 1024  # Strictly < 2 MB
+# High-res 1.5x Showcase_Part1..4.gif geometry: 1242x510, 2 rows x 3 cols (414x255/cell), 3 facings (South, East, North) per cell
+CANVAS_W, CANVAS_H = 1242, 510
+CELL_W, CELL_H = 414, 255
+SUB_W, SUB_H = 138, 255
+N_FRAMES = 26
+FPS = 16.0
+MAX_BYTES = 1950 * 1024  # Strictly < 2 MB
 
 
 def load_rgba_opt(base_path, facing, tint=None):
@@ -69,11 +69,15 @@ def render_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
         nonlocal canvas
         canvas = alpha_over(canvas, lay)
 
-    # Order for South/East: back_addon -> back_addon2 -> body -> apparel -> head -> face -> hair -> front_addon
-    # Order for North: body -> apparel -> head -> hair -> front_addon -> back_addon (tail/wings drawn on top of back!)
+    # Order for South/East: back_addon -> back_addon2 -> hair_back -> body -> apparel -> head -> face -> hair -> front_addon
+    # Order for North: body -> apparel -> head -> hair_back -> hair -> front_addon -> back_addon (tail/wings drawn on top of back!)
+    hair_scale = cfg.get("hair_scale", 1.0)
     if facing != "north":
         draw_addon("back_addon", cfg.get("back_addon"))
         draw_addon("back_addon2", cfg.get("back_addon2"))
+        if loaded_f.get("hair_back") is not None:
+            hbl = sample_layer_static(loaded_f["hair_back"], wu, wvb, head_off_u, head_off_v, hair_scale)
+            canvas = alpha_over(canvas, hbl)
 
     # Body & Apparel (chest deformed on South & East; clean static on North)
     if loaded_f.get("body") is not None:
@@ -98,8 +102,12 @@ def render_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
         fl = sample_layer_static(loaded_f["face"], wu, wvb, head_off_u, head_off_v, 1.0)
         canvas = alpha_over(canvas, fl)
 
+    if facing == "north" and loaded_f.get("hair_back") is not None:
+        hbl = sample_layer_static(loaded_f["hair_back"], wu, wvb, head_off_u, head_off_v, hair_scale)
+        canvas = alpha_over(canvas, hbl)
+
     if loaded_f.get("hair") is not None:
-        hrl = sample_layer_static(loaded_f["hair"], wu, wvb, head_off_u, head_off_v, 1.0)
+        hrl = sample_layer_static(loaded_f["hair"], wu, wvb, head_off_u, head_off_v, hair_scale)
         canvas = alpha_over(canvas, hrl)
 
     draw_addon("front_addon", cfg.get("front_addon"))
@@ -115,7 +123,7 @@ def render_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
 
 def encode_under_2mb(frame_dir, out_gif):
     pal = os.path.join(frame_dir, "_pal.png")
-    for colors, bayer in [(256, 3), (192, 4), (160, 5), (128, 5)]:
+    for colors, bayer in [(256, 3), (224, 4), (192, 4), (160, 5), (128, 5), (96, 5)]:
         subprocess.run([
             "ffmpeg", "-y", "-framerate", f"{FPS:.4f}",
             "-i", os.path.join(frame_dir, "f_%03d.png"),
@@ -170,6 +178,7 @@ def build_part(part_name, race_cfgs, specs):
                 "head": load_rgba_opt(cfg.get("head"), f),
                 "face": load_rgba_opt(cfg.get("face"), f),
                 "hair": load_rgba_opt(cfg.get("hair"), f, tint=cfg.get("hair_tint")),
+                "hair_back": load_rgba_opt(cfg.get("hair_back"), f, tint=cfg.get("hair_tint")),
             }
             for ak in ("back_addon", "back_addon2", "front_addon"):
                 am = cfg.get(ak)
@@ -244,9 +253,11 @@ def main():
             "apparel": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Items\Apparel\Raven\Daily\Clothing\Casual\RavenCasualA",
             "head":    r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Textures\Races\Raven\Head\Blank\RavenHead_Blank",
             "face":    r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Textures\Races\Raven\Head\Face\RavenFace",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard1",
+            "hair":      r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard1",
+            "hair_back": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard_Back1",
+            "hair_scale": 2.0,
             "hair_tint": (0.28, 0.29, 0.34),
-            "head_off_v": 0.240,
+            "head_off_v": 0.227,
             "east_head_off_u": 0.030,
             "u_range": (0.08, 0.92),
             "v_range": (0.02, 1.02),
@@ -260,7 +271,8 @@ def main():
             "front_addon": {
                 "path": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Ear\RavenEar_Base",
                 "scale": 1.0,
-                "extra_v": 0.240,
+                "extra_v": 0.227,
+                "extra_u": 0.0,
                 "south": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
                 "east":  {"root": (0.480, 0.500), "tip": (0.402, 0.315), "deg": 8.0, "dual": False},
                 "north": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
