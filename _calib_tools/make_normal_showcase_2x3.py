@@ -13,13 +13,13 @@ OUT_DIR = r"D:\rimmod\Bodyphysics\GIFs\Normal"
 TMP_DIR = r"D:\rimmod\Bodyphysics\_calib_tools\_tmp_showcase_2x3"
 BG_RGB = np.array([45, 49, 57], dtype=np.float32)
 
-# High-res 1.5x Showcase_Part1..4.gif geometry: 1242x510, 2 rows x 3 cols (414x255/cell), 3 facings (South, East, North) per cell
-CANVAS_W, CANVAS_H = 1242, 510
-CELL_W, CELL_H = 414, 255
-SUB_W, SUB_H = 138, 255
-N_FRAMES = 26
-FPS = 16.0
-MAX_BYTES = 1950 * 1024  # Strictly < 2 MB
+# True in-game close-up HD resolution (2.32x of 828x340): 1920x788, 2 rows x 3 cols (640x394/cell), 3 facings (213x394/pawn)
+CANVAS_W, CANVAS_H = 1920, 788
+CELL_W, CELL_H = 640, 394
+SUB_W, SUB_H = 213, 394
+N_FRAMES = 22
+FPS = 14.0
+MAX_BYTES = 1980 * 1024  # Strictly < 2 MB
 
 
 def load_rgba_opt(base_path, facing, tint=None):
@@ -36,8 +36,8 @@ def load_rgba_opt(base_path, facing, tint=None):
 
 def render_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv):
     amp = AMP_SCALES.get(cfg["band"], 0.94)
-    bob_v = math.sin(phase) * 0.004
-    wvb = wv - bob_v
+    # Keep head/legs/torso pixel-locked like in-game idle breeze so only chest/ears/tail/wings animate (crisper + 3x better GIF compression!)
+    wvb = wv
 
     head_off_u = cfg.get("east_head_off_u", 0.0) if facing == "east" else 0.0
     head_off_v = cfg.get("head_off_v", 0.0)
