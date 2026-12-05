@@ -95,10 +95,11 @@ namespace RatkinMihoEarTailSway
         /// Returns true if <paramref name="node"/> is an SA0 Breasts or Nipples render node
         /// (either body part or sized apparel chest overlay).
         /// </summary>
-        public static bool TryClassifyBreastNode(PawnRenderNode node, out int cupSeverity, out bool isApparelNode)
+        public static bool TryClassifyBreastNode(PawnRenderNode node, out int cupSeverity, out bool isApparelNode, out bool isNippleNode)
         {
             cupSeverity = 3;
             isApparelNode = false;
+            isNippleNode = false;
             EnsureInitialized();
             if (!saAvailable || node == null)
             {
@@ -108,7 +109,7 @@ namespace RatkinMihoEarTailSway
             if (saRenderNodeType != null && saRenderNodeType.IsInstanceOfType(node))
             {
                 object part = saNodePartField?.GetValue(node);
-                if (part == null || !IsBreastOrNipplePart(part))
+                if (part == null || !IsBreastOrNipplePart(part, out isNippleNode))
                 {
                     return false;
                 }
@@ -120,14 +121,15 @@ namespace RatkinMihoEarTailSway
             if (saApparelNodeType != null && saApparelNodeType.IsInstanceOfType(node))
             {
                 string renderPartName = saApparelPartNameField?.GetValue(node) as string;
-                bool isChestApparel = string.Equals(renderPartName, "Breasts", StringComparison.OrdinalIgnoreCase)
-                                      || string.Equals(renderPartName, "Nipples", StringComparison.OrdinalIgnoreCase);
-                if (!isChestApparel)
+                bool isBreastsAp = string.Equals(renderPartName, "Breasts", StringComparison.OrdinalIgnoreCase);
+                bool isNipplesAp = string.Equals(renderPartName, "Nipples", StringComparison.OrdinalIgnoreCase);
+                if (!isBreastsAp && !isNipplesAp)
                 {
                     return false;
                 }
 
                 isApparelNode = true;
+                isNippleNode = isNipplesAp;
                 object part = saApparelPartField?.GetValue(node);
                 cupSeverity = part != null ? ReadSeverityInt(part, defaultValue: 3) : 3;
                 return true;
@@ -136,26 +138,38 @@ namespace RatkinMihoEarTailSway
             return false;
         }
 
-        private static bool IsBreastOrNipplePart(object part)
+        private static bool IsBreastOrNipplePart(object part, out bool isNipple)
         {
-            if (partIsBreastField != null && (bool)partIsBreastField.GetValue(part))
-            {
-                return true;
-            }
-
+            isNipple = false;
             if (partBodyPartOfField != null)
             {
                 int val = Convert.ToInt32(partBodyPartOfField.GetValue(part));
-                if (val == BodyPartOfBreasts || val == BodyPartOfNipples)
+                if (val == BodyPartOfNipples)
+                {
+                    isNipple = true;
+                    return true;
+                }
+                if (val == BodyPartOfBreasts)
                 {
                     return true;
                 }
             }
 
             string name = partBodyPartNameField?.GetValue(part) as string;
-            if (!string.IsNullOrEmpty(name)
-                && (name.IndexOf("Breast", StringComparison.OrdinalIgnoreCase) >= 0
-                    || name.IndexOf("Nipple", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (!string.IsNullOrEmpty(name))
+            {
+                if (name.IndexOf("Nipple", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    isNipple = true;
+                    return true;
+                }
+                if (name.IndexOf("Breast", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            if (partIsBreastField != null && (bool)partIsBreastField.GetValue(part))
             {
                 return true;
             }

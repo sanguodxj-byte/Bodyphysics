@@ -176,6 +176,7 @@ namespace RatkinMihoEarTailSway
             public bool IsBody;
             public bool IsTorso;
             public bool IsSaBreast;
+            public byte SaNodePriority;
         }
 
         private readonly List<AppendageSlotRing> ringList = new(4);
@@ -435,6 +436,46 @@ namespace RatkinMihoEarTailSway
             }
 
             return ring.GetCurrentMesh(PawnId, frameCount, in ChestSolver.CurrentPose, bakedTailRad);
+        }
+
+        public UnityEngine.Mesh ResolveSaTextureChestMesh(
+            SaTextureContourBounds saBounds,
+            Rot4 facing,
+            Vector2 size,
+            bool flipped,
+            Vector2 saUvOffset,
+            Vector2 saUvScale,
+            int frameCount,
+            bool allowDeform = true)
+        {
+            MihoBreastTopology topology = MihoBreastTopology.GetOrCreateForSaTexture(
+                facing, size, flipped, saUvOffset, saUvScale, saBounds);
+            if (ChestSolver.CurrentPose.IsNearlyRest)
+            {
+                return topology.BindTemplateMesh;
+            }
+
+            MihoChestSlotRing ring = null;
+            for (int i = 0; i < chestRingList.Count; i++)
+            {
+                if (ReferenceEquals(chestRingList[i].Topology, topology))
+                {
+                    ring = chestRingList[i];
+                    break;
+                }
+            }
+            if (ring == null)
+            {
+                ring = new MihoChestSlotRing(topology);
+                chestRingList.Add(ring);
+            }
+
+            if (!allowDeform && ring.HasCachedSlot)
+            {
+                return ring.Slots[ring.ActiveSlot];
+            }
+
+            return ring.GetCurrentMesh(PawnId, frameCount, in ChestSolver.CurrentPose, 0f);
         }
 
         public void Dispose()

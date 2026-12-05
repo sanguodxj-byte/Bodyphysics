@@ -22,6 +22,7 @@ namespace RatkinMihoEarTailSway
             new(256, RefEqComparer<Mesh>.Instance);
         private static AppendageKind[] kindScratch = new AppendageKind[64];
         private static bool[] saBreastScratch = new bool[64];
+        private static byte[] saPriorityScratch = new byte[64];
         private static readonly Dictionary<PointerPairKey, bool> TorsoAddonCache = new(256);
 
         private sealed class NoOpLayoutEntry
@@ -231,6 +232,7 @@ namespace RatkinMihoEarTailSway
                     int nextLen = Mathf.NextPowerOfTwo(reqCount);
                     kindScratch = new AppendageKind[nextLen];
                     saBreastScratch = new bool[nextLen];
+                    saPriorityScratch = new byte[nextLen];
                 }
 
                 // Cold/rebuilt pass: classify every node once and locate body node before allocating runtime state!
@@ -249,11 +251,14 @@ namespace RatkinMihoEarTailSway
                     }
 
                     int sev = -1;
+                    bool isSaAp = false;
+                    bool isSaNip = false;
                     bool isSa = saAvailable
                         && req.node != null
                         && req.material != null
-                        && SizedApparelBridge.TryClassifyBreastNode(req.node, out sev, out _);
+                        && SizedApparelBridge.TryClassifyBreastNode(req.node, out sev, out isSaAp, out isSaNip);
                     saBreastScratch[i] = isSa;
+                    saPriorityScratch[i] = !isSa ? (byte)0 : (!isSaAp && !isSaNip ? (byte)3 : (isSaAp && !isSaNip ? (byte)2 : (byte)1));
                     if (isSa)
                     {
                         hasSaBreasts = true;
@@ -399,6 +404,7 @@ namespace RatkinMihoEarTailSway
                     slot.IsBody = isBody;
                     slot.IsTorso = isTorso;
                     slot.IsSaBreast = isSaBreast;
+                    slot.SaNodePriority = saPriorityScratch[i];
                     slot.NormalRing = null;
                     slot.FlippedRing = null;
                     slot.AlignWithHead = false;
@@ -504,23 +510,34 @@ namespace RatkinMihoEarTailSway
 
             bool allowDeform = shouldStepThisFrame;
 
-            // Locate primary SA0 breast node as shared reference UV space so Breasts, Nipples, and SA Apparel Breasts
-            // deform through the exact same world-space elastic field (matching non-SA0 soft-body physics with zero tearing).
+            // Locate primary SA0 Breasts texture node (priority: Breasts body part > Breasts apparel > Nipples)
+            // and extract its independent per-texture contour bounds (zero shared/generic SA0 parameters!).
             int saRefIdx = -1;
+            byte bestSaPrio = 0;
             Matrix4x4 saRefInvMatrix = bodyInvMatrix;
             Vector2 saRefSize = bodyMeshSize;
+            SaTextureContourBounds saRefBounds = default;
             if (hasSaBreasts && chestPhysicsActive)
             {
                 for (int di = 0; di < runtime.DeformIndexCount; di++)
                 {
                     int idx = runtime.DeformIndices[di];
                     ref readonly PawnEarTailRuntime.CachedRequestSlot s = ref runtime.ActiveSlots[idx];
-                    if (s.IsSaBreast && s.Size.x > 0.01f && s.Size.y > 0.01f)
+                    if (s.IsSaBreast && s.Size.x > 0.01f && s.Size.y > 0.01f && s.SaNodePriority > bestSaPrio)
                     {
-                        saRefIdx = idx;
-                        saRefInvMatrix = requests[idx].preDrawnComputedMatrix.inverse;
-                        saRefSize = s.Size;
-                        break;
+                        Texture tex = requests[idx].material?.mainTexture;
+                        if (tex != null && SaTextureBoundsCatalog.TryGetOrExtract(tex, out SaTextureContourBounds b))
+                        {
+                            bestSaPrio = s.SaNodePriority;
+                            saRefIdx = idx;
+                            saRefInvMatrix = requests[idx].preDrawnComputedMatrix.inverse;
+                            saRefSize = s.Size;
+                            saRefBounds = b;
+                            if (bestSaPrio >= 3)
+                            {
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -592,7 +609,7 @@ namespace RatkinMihoEarTailSway
 
                 if (slot.IsSaBreast)
                 {
-                    if (!chestPhysicsActive)
+                    if (!chestPhysicsActive || !saRefBounds.IsValid)
                     {
                         if (EarTailRuntimeRegistry.HasAnyDynamicMeshes
                             && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped))
@@ -631,10 +648,10 @@ namespace RatkinMihoEarTailSway
                             }
                         }
 
-                        // Elastic soft-body mesh deformation identical to non-SA0, using flat y=0 topology (zero depth clipping)
-                        // and unified SA0 reference UV space (zero tearing across Breasts/Nipples/Apparel).
-                        Mesh deformedSa = runtime.ResolveRaceChestMesh(
-                            ChestBand.SizedApparelIsolated, parms.facing, saSize, saFlipped, saUvOffset, saUvScale, frame, 0f, allowDeform);
+                        // Per-texture root-anchored elastic soft-body deformation (zero generic SA0 parameters,
+                        // flat y=0 to prevent layer clipping, unified SA0 reference UV space to prevent tearing).
+                        Mesh deformedSa = runtime.ResolveSaTextureChestMesh(
+                            saRefBounds, parms.facing, saSize, saFlipped, saUvOffset, saUvScale, frame, allowDeform);
                         if (deformedSa != null)
                         {
                             if (isPaused)
@@ -655,9 +672,10 @@ namespace RatkinMihoEarTailSway
 
                 if (slot.IsTorso)
                 {
-                    bool shouldDeformThisTorsoNode = hasSaBreasts
-                        ? (slot.IsBody && chestProfile.HasBakedSideTail && pawnMults.Enabled && pawnMults.TailMult > 0.001f)
-                        : (chestPhysicsActive || (applyDragonianBakedTailOnly && slot.IsBody));
+                    // When SA0 breasts are active, never deform the vanilla Body mesh (which uses BackLiftTop = +0.00183 Y)
+                    // so vanilla torso layers can never penetrate through SA0's 1/50-layer breast/apparel stack.
+                    bool shouldDeformThisTorsoNode = !hasSaBreasts
+                        && (chestPhysicsActive || (applyDragonianBakedTailOnly && slot.IsBody));
                     if (!shouldDeformThisTorsoNode)
                     {
                         if (EarTailRuntimeRegistry.HasAnyDynamicMeshes
@@ -957,6 +975,7 @@ namespace RatkinMihoEarTailSway
             EarTailRuntimeRegistry.ClearAll();
             AppendageRigCatalog.ClearRuntimeCache();
             RaceChestCatalog.ClearRuntimeCache();
+            SaTextureBoundsCatalog.ClearRuntimeCache();
             HarmonyPatch_EarTailRenderTree.ClearTorsoCache();
         }
     }
