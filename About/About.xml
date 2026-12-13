@@ -18,6 +18,7 @@
     <li>brrainz.harmony</li>
     <li>Ludeon.RimWorld</li>
     <li>Ludeon.RimWorld.Biotech</li>
+    <li>local.labormotion</li>
     <li>erdelf.humanoidalienraces</li>
     <li>Solaris.RatkinRaceMod</li>
     <li>fxz.Solaris.RatkinRaceMod.odyssey</li>
@@ -27,6 +28,7 @@
     <li>Ancot.KiiroRace</li>
     <li>RooAndGloomy.YuranRaceMod</li>
     <li>RunneLatki.RabbieRaceMod</li>
+    <li>Gugustar.SnowRabbitRaceBeta</li>
     <li>RooAndGloomy.DragonianRaceMod</li>
     <li>HenTaiLoliTeam.Axolotl</li>
     <li>Nemonian.MY2.Beta</li>
@@ -50,6 +52,40 @@
     <li>Ayameduki.HARSilkiera</li>
     <li>Ayameduki.HARZoichor</li>
     <li>Ayameduki.HAROuterm</li>
+    <li>Ayameduki.HARNearmare</li>
+    <li>Ayameduki.HARXenoorca</li>
+    <li>Ayameduki.HARIdhale</li>
+    <li>Ayameduki.HARLittluna</li>
+    <li>Ayameduki.HARSolark</li>
+    <li>Ayameduki.HARQualeela</li>
+    <li>Ayameduki.HARIdearn</li>
+    <li>Ayameduki.HARChaoura</li>
+    <li>Ayameduki.HARNexaga</li>
+    <li>gguake.race.vivi</li>
+    <li>Roo.AntyRaceMod</li>
+    <li>Farmradish.Nyaron</li>
+    <li>FS.ReviaRace</li>
+    <li>FS.ReviaRaceBiotech</li>
+    <li>Millap.Bori</li>
+    <li>Razar1.MonstergirlRaces</li>
+    <li>ATK.Anthrosonae</li>
+    <li>vanillaracesexpanded.saurid</li>
+    <li>vanillaracesexpanded.lycanthrope</li>
+    <li>vanillaracesexpanded.archon</li>
+    <li>vanillaracesexpanded.insector</li>
+    <li>sarg.alphagenes</li>
+    <li>RedMattis.BigSmall.Core</li>
+    <li>V.Rooboid.Faun</li>
+    <li>ABC.abcBody</li>
+    <li>ABC.abcBody2</li>
+    <li>Xeva.XevaFBpack.11</li>
+    <li>Barbariank.Hoomancute</li>
+    <li>LanYv.HoomanCuteReborn</li>
+    <li>Nals.RealisticBody</li>
+    <li>mireia.bodies</li>
+    <li>plaxen.MalangBodies</li>
+    <li>Erin.Body.Texture</li>
+    <li>Nals.CompatibleBody2</li>
   </loadAfter>
   <description>为主流异种族与原版生物科技基因特征提供自然的身体动态物理效果：
 
@@ -60,7 +96,10 @@
 • 精细化模组设置：自动识别当前已加载的异种族，支持按种族、按部位（双耳、尾巴、羽翼、呆毛、胸部等）单独开关或微调幅度，以及调节日常服饰联动比例。
 
 【已适配种族】
-鼠族、米莉拉、美狐、绮罗、悠兰、月兔、龙人、萌螈、茉约、沃芬、玛鲁、珉巧、烟烬、艾波娜、雪牛娘、驼鹿娘、卫戒、科罗莎、泰临、珂莉姆、涅瓦莲、墨诺灵、魅狐、渡鸦族，以及原版生物科技（Biotech）基因特征。
+鼠族、米莉拉、美狐、绮罗、悠兰、月兔、雪兔族、龙人、萌螈、茉约、沃芬、玛鲁、珉巧、烟烬、艾波娜、雪牛娘、驼鹿娘、卫戒、科罗莎、泰临、珂莉姆、涅瓦莲、墨诺灵、魅狐、渡鸦族、维维（Vivi）、安蒂（Anty）、喵伦（Nyaron）、蕾维娅（Revia HAR/Biotech）、波利（Bori）、AYA系全族（Silkiera / Zoichor / Outerm / Nearmare / Xenoorca / Idhale / Littluna / Solark / Qualeela / Idearn / Chaoura / Nexaga）、魔物娘（Monstergirl Races）、Anthrosonae（基因双耳/尾巴/羽翼），以及 VRE / Alpha Genes / Big and Small / Roo's Faun 与原版生物科技（Biotech）基因特征。
+
+【已适配身形】
+ABC Body、ABC Body 2、Xeva Body Pack、Hooman cute、Hooman Cute Reborn、[NL] Realistic Body、Beautiful Bodies、Malang Bodies、Erin's Body Retexture、[NL] Compatible Body 2。
 
 【前置与兼容性】
 • 仅需前置模组：Harmony（无需强依赖 HAR，纯原版生物科技也可直接启用）。

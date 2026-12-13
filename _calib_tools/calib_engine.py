@@ -112,31 +112,42 @@ def find_dir_tex(base, suffix):
     return None
 
 def parse_specs_from_cs(cs_path):
-    text = open(cs_path, "r", encoding="utf-8").read()
-    # Match each ChestBand.XXX => new ChestEnvelopeSpec(...)
-    pattern = re.compile(
-        r"ChestBand\.(\w+)(?:\s+or\s+ChestBand\.\w+)?\s*=>\s*new\s+ChestEnvelopeSpec\((.*?)\);",
-        re.S
-    )
-    # Wait: switch expression uses comma, not semicolon
-    pattern = re.compile(
-        r"ChestBand\.(\w+)(?:\s+or\s+ChestBand\.\w+)?\s*=>\s*new\s+ChestEnvelopeSpec\((.*?)\),",
-        re.S
-    )
+    """Read all chest envelope specs directly from Defs/BodyPhysicsPatchDefs/*.xml (pure XML source of truth)."""
+    import glob
+    import xml.etree.ElementTree as ET
+
+    defs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(cs_path))), "Defs", "BodyPhysicsPatchDefs")
     specs = {}
-    for m in pattern.finditer(text):
-        band = m.group(1)
-        args_str = m.group(2)
-        d = {"sideBellyPush": 0.044, "hasNorthSilhouette": False}
-        for km in re.finditer(r"(\w+)\s*:\s*([-0-9.]+f|true|false)", args_str):
-            k, val = km.group(1), km.group(2)
-            if val == "true":
-                d[k] = True
-            elif val == "false":
-                d[k] = False
-            else:
-                d[k] = float(val.rstrip("f"))
-        specs[band] = d
+    if os.path.isdir(defs_dir):
+        for xp in sorted(glob.glob(os.path.join(defs_dir, "*.xml"))):
+            rt = ET.parse(xp).getroot()
+            for el in rt.findall("BodySoftPhysics.BodyPhysicsPatchDef"):
+                env = el.find("chestEnvelope")
+                if env is None:
+                    continue
+                d = {"sideBellyPush": 0.044, "hasNorthSilhouette": False}
+                for ch in env:
+                    val = (ch.text or "").strip()
+                    if val.lower() == "true":
+                        d[ch.tag] = True
+                    elif val.lower() == "false":
+                        d[ch.tag] = False
+                    else:
+                        d[ch.tag] = float(val)
+                if "pivotSouthU" not in d or d["pivotSouthU"] < 0:
+                    d["pivotSouthU"] = d["southUCenter"] * 0.60 + d["southUInner"] * 0.40
+                if "pivotSouthV" not in d or d["pivotSouthV"] < 0:
+                    d["pivotSouthV"] = d["southVCenter"] * 0.45 + d["southVTop"] * 0.55
+                if "pivotSideU" not in d or d["pivotSideU"] < 0:
+                    d["pivotSideU"] = min(1.0, max(0.0, d["sideWallU"] + 0.022))
+                if "pivotSideV" not in d or d["pivotSideV"] < 0:
+                    d["pivotSideV"] = d["sideVBot"] * 0.28 + d["sideVTop"] * 0.72
+                preset = (el.findtext("presetBand") or "").strip()
+                dn = (el.findtext("defName") or "").strip()
+                if preset and preset not in specs:
+                    specs[preset] = d
+                if dn:
+                    specs[dn] = d
     return specs
 
 def smootherstep(edge0, edge1, x):

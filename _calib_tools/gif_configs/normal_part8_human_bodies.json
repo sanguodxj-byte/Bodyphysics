@@ -1,0 +1,87 @@
+{
+  "out_dir": "D:\\rimmod\\Bodyphysics\\GIFs\\Normal",
+  "amp_scales": {
+    "HumanBody_HoomanCuteReborn": 0.78,
+    "HumanBody_NL_RealisticBody": 0.85,
+    "HumanBody_BeautifulBodies": 0.90,
+    "HumanBody_MalangBodies": 0.82,
+    "HumanBody_ErinBodyRetexture": 0.72,
+    "HumanBody_NL_CompatibleBody2": 0.78
+  },
+  "parts": {
+    "Showcase_Part8_HumanBodies": [
+      {
+        "label": "HoomanCuteReborn",
+        "band": "HumanBody_HoomanCuteReborn",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3366699008\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\pony",
+        "hair_tint": [0.88, 0.68, 0.48],
+        "head_off_v": 0.242,
+        "east_head_off_u": -0.005
+      },
+      {
+        "label": "NL_RealisticBody",
+        "band": "HumanBody_NL_RealisticBody",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2820615654\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\ponyA",
+        "hair_tint": [0.34, 0.28, 0.36],
+        "head_off_v": 0.248,
+        "east_head_off_u": -0.005
+      },
+      {
+        "label": "BeautifulBodies",
+        "band": "HumanBody_BeautifulBodies",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2068281501\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\RK_BraidedB",
+        "hair_tint": [0.94, 0.82, 0.54],
+        "head_off_v": 0.255,
+        "east_head_off_u": -0.012
+      },
+      {
+        "label": "MalangBodies",
+        "band": "HumanBody_MalangBodies",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2838181007\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\RK_Braided",
+        "hair_tint": [0.86, 0.56, 0.62],
+        "head_off_v": 0.252,
+        "east_head_off_u": -0.012
+      },
+      {
+        "label": "ErinBodyRetexture",
+        "band": "HumanBody_ErinBodyRetexture",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2662457442\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\RK_middl",
+        "hair_tint": [0.58, 0.42, 0.32],
+        "head_off_v": 0.258,
+        "east_head_off_u": -0.015
+      },
+      {
+        "label": "NL_CompatibleBody2",
+        "band": "HumanBody_NL_CompatibleBody2",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1906148376\\Textures\\Things\\Pawn\\Humanlike\\Bodies\\Naked_Female",
+        "body_tint": [0.98, 0.86, 0.78],
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3051527562\\Textures\\Things\\Pawn\\Humanlike\\Heads\\Female\\Female_Average_Normal",
+        "head_tint": [0.98, 0.86, 0.78],
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\1578693166\\1.6\\Released\\Contents\\Textures\\Hair\\RK_middl2",
+        "hair_tint": [0.78, 0.82, 0.90],
+        "head_off_v": 0.245,
+        "east_head_off_u": -0.008
+      }
+    ]
+  }
+}

@@ -16,7 +16,7 @@ namespace RatkinMihoEarTailSway
 
     public sealed class PawnEarTailRuntime : IDisposable
     {
-        private const int RingSlotCount = 4;
+        private const int RingSlotCount = 2;
 
         internal sealed class AppendageSlotRing : IDisposable
         {
@@ -36,6 +36,11 @@ namespace RatkinMihoEarTailSway
 
             public UnityEngine.Mesh GetCurrentMesh(int pawnId, int frameCount, AppendageAngleState angles)
             {
+                if (Topology.ActiveVertices.Length == 0)
+                {
+                    return null;
+                }
+
                 if (LastUpdatedFrame == frameCount && Slots[ActiveSlot] != null)
                 {
                     return Slots[ActiveSlot];
@@ -58,6 +63,7 @@ namespace RatkinMihoEarTailSway
                 if (mesh == null)
                 {
                     mesh = Topology.CreateDynamicMeshInstance(pawnId, ActiveSlot);
+                    if (PerfBenchProbe.Collecting) PerfBenchProbe.DynMeshCreates++;
                     Slots[ActiveSlot] = mesh;
                 }
 
@@ -84,7 +90,7 @@ namespace RatkinMihoEarTailSway
             }
         }
 
-        private sealed class MihoChestSlotRing : IDisposable
+        internal sealed class MihoChestSlotRing : IDisposable
         {
             public readonly MihoBreastTopology Topology;
             public readonly UnityEngine.Mesh[] Slots = new UnityEngine.Mesh[RingSlotCount];
@@ -103,6 +109,11 @@ namespace RatkinMihoEarTailSway
 
             public UnityEngine.Mesh GetCurrentMesh(int pawnId, int frameCount, in MihoBreastPose pose, float bakedTailRad)
             {
+                if (Topology.ActiveVertices.Length == 0)
+                {
+                    return null;
+                }
+
                 if (LastUpdatedFrame == frameCount && Slots[ActiveSlot] != null)
                 {
                     return Slots[ActiveSlot];
@@ -128,6 +139,7 @@ namespace RatkinMihoEarTailSway
                 if (mesh == null)
                 {
                     mesh = Topology.CreateDynamicMeshInstance(pawnId, ActiveSlot);
+                    if (PerfBenchProbe.Collecting) PerfBenchProbe.DynMeshCreates++;
                     Slots[ActiveSlot] = mesh;
                 }
 
@@ -170,30 +182,106 @@ namespace RatkinMihoEarTailSway
             public AppendageKind Kind;
             public AppendageSlotRing NormalRing;
             public AppendageSlotRing FlippedRing;
+            public MihoChestSlotRing ChestRing;
+            public UnityEngine.Mesh SourceMesh;
+            public UnityEngine.Mesh CrossFitSourceMesh;
+            public int CrossFitMeshId;
             public Vector2 Size;
             public bool Flipped;
             public bool AlignWithHead;
             public bool IsBody;
             public bool IsTorso;
             public bool IsSaBreast;
-            public byte SaNodePriority;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int ResolveRequestCrossFitId(UnityEngine.Mesh mesh)
+        {
+            if (mesh == null)
+            {
+                return 0;
+            }
+            if (EarTailRuntimeRegistry.TryGetDynamicMeshCrossFitId(mesh, out int dynCfId))
+            {
+                return dynCfId;
+            }
+            return CrossFitBridge.IsAvailable ? CrossFitBridge.GetDeformedMeshId(mesh) : 0;
+        }
+
+        internal sealed class FacingLayoutCache
+        {
+            public CachedRequestSlot[] Slots = new CachedRequestSlot[16];
+            public int[] DeformIndices = new int[8];
+            public int DeformIndexCount;
+            public int SlotCount;
+            public int BodyReqIdx = -1;
+            public Vector2 BodyMeshSize;
+            public bool HasAnyAppendage;
+            public bool HasSaBreasts;
+            public int SaCupSeverity;
+            public bool HasAnyTorso;
+            public bool HasResolvedChestProfile;
+            public RaceChestProfile ChestProfile;
+            public bool Valid;
+
+            public bool TryMatch(List<PawnGraphicDrawRequest> requests)
+            {
+                if (!Valid || SlotCount != requests.Count)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < SlotCount; i++)
+                {
+                    PawnGraphicDrawRequest req = requests[i];
+                    ref readonly CachedRequestSlot slot = ref Slots[i];
+                    if (!ReferenceEquals(req.node, slot.Node))
+                    {
+                        return false;
+                    }
+                    if ((slot.Kind != AppendageKind.None || slot.IsSaBreast || slot.IsTorso)
+                        && !ReferenceEquals(req.material, slot.Material))
+                    {
+                        return false;
+                    }
+                    if (slot.IsTorso && ResolveRequestCrossFitId(req.mesh) != slot.CrossFitMeshId)
+                    {
+                        return false;
+                    }
+                    if (slot.IsTorso && req.mesh != null
+                        && (!EarTailRuntimeRegistry.HasAnyDynamicMeshes
+                            || !EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out _, out _, out _))
+                        && !ReferenceEquals(req.mesh, slot.SourceMesh))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
         }
 
         private readonly List<AppendageSlotRing> ringList = new(4);
         private readonly List<MihoChestSlotRing> chestRingList = new(3);
+        internal readonly FacingLayoutCache[] FacingLayouts = new FacingLayoutCache[8];
 
-        internal CachedRequestSlot[] ActiveSlots = new CachedRequestSlot[16];
-        internal int[] DeformIndices = new int[8];
-        internal int DeformIndexCount;
-        internal int ActiveSlotCount;
-        internal int ActiveBodyReqIdx = -1;
-        internal Vector2 ActiveBodyMeshSize;
-        internal bool ActiveHasAnyAppendage;
-        internal bool ActiveHasSaBreasts;
-        internal int ActiveSaCupSeverity;
-        internal bool ActiveHasAnyTorso;
-        internal Rot4 ActiveLayoutFacing = Rot4.Invalid;
-        internal bool ActiveLayoutValid;
+        internal FacingLayoutCache GetOrCreateFacingLayout(Rot4 facing, bool isPortrait)
+        {
+            int idx = (facing.AsInt & 3) | (isPortrait ? 4 : 0);
+            FacingLayoutCache layout = FacingLayouts[idx];
+            if (layout == null)
+            {
+                layout = new FacingLayoutCache();
+                FacingLayouts[idx] = layout;
+            }
+            return layout;
+        }
+
+        internal bool TryGetMatchedFacingLayout(Rot4 facing, bool isPortrait, List<PawnGraphicDrawRequest> requests, out FacingLayoutCache layout)
+        {
+            layout = FacingLayouts[(facing.AsInt & 3) | (isPortrait ? 4 : 0)];
+            return layout != null && layout.TryMatch(requests);
+        }
 
         private bool pausedSnapValid;
         private int pausedSnapReqCount;
@@ -206,6 +294,8 @@ namespace RatkinMihoEarTailSway
         private float pausedSnapApparelTrans;
         private readonly List<PawnRenderNode> pausedInNodes = new(16);
         private readonly List<Material> pausedInMats = new(16);
+        private readonly List<UnityEngine.Mesh> pausedInMeshes = new(16);
+        private readonly List<int> pausedInCrossFitIds = new(16);
         private readonly List<UnityEngine.Mesh> pausedOutMeshes = new(16);
 
         public PawnEarTailRuntime(Pawn pawn)
@@ -217,6 +307,17 @@ namespace RatkinMihoEarTailSway
         public void InvalidatePausedSnapshot()
         {
             pausedSnapValid = false;
+        }
+
+        internal void ForceChestPoseForCurrentFrame(in MihoBreastPose pose)
+        {
+            ChestSolver.CurrentPose = pose;
+            LastChestSimulatedFrame = Time.frameCount;
+            pausedSnapValid = false;
+            for (int i = 0; i < chestRingList.Count; i++)
+            {
+                chestRingList[i].LastUpdatedFrame = -1;
+            }
         }
 
         public bool TryApplyPausedSnapshot(
@@ -245,7 +346,10 @@ namespace RatkinMihoEarTailSway
             for (int i = 0; i < pausedSnapReqCount; i++)
             {
                 PawnGraphicDrawRequest req = requests[i];
-                if (!ReferenceEquals(req.node, pausedInNodes[i]) || !ReferenceEquals(req.material, pausedInMats[i]))
+                if (!ReferenceEquals(req.node, pausedInNodes[i])
+                    || !ReferenceEquals(req.material, pausedInMats[i])
+                    || ResolveRequestCrossFitId(req.mesh) != pausedInCrossFitIds[i]
+                    || (!ReferenceEquals(req.mesh, pausedInMeshes[i]) && !ReferenceEquals(req.mesh, pausedOutMeshes[i])))
                 {
                     return false;
                 }
@@ -288,12 +392,16 @@ namespace RatkinMihoEarTailSway
             pausedSnapReqCount = count;
             pausedInNodes.Clear();
             pausedInMats.Clear();
+            pausedInMeshes.Clear();
+            pausedInCrossFitIds.Clear();
             pausedOutMeshes.Clear();
             for (int i = 0; i < count; i++)
             {
                 PawnGraphicDrawRequest req = requests[i];
                 pausedInNodes.Add(req.node);
                 pausedInMats.Add(req.material);
+                pausedInMeshes.Add(req.mesh);
+                pausedInCrossFitIds.Add(ResolveRequestCrossFitId(req.mesh));
                 pausedOutMeshes.Add(null);
             }
             pausedSnapValid = true;
@@ -307,29 +415,11 @@ namespace RatkinMihoEarTailSway
             }
         }
 
-        public bool TryMatchActiveLayout(Rot4 facing, List<PawnGraphicDrawRequest> requests)
+        internal AppendageSlotRing GetOrCreateAppendageRing(AppendageKind kind, Rot4 effFacing, Vector2 size, bool flipped, int customRigId = 0)
         {
-            if (!ActiveLayoutValid || ActiveLayoutFacing != facing || ActiveSlotCount != requests.Count)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < ActiveSlotCount; i++)
-            {
-                PawnGraphicDrawRequest req = requests[i];
-                ref readonly CachedRequestSlot slot = ref ActiveSlots[i];
-                if (!ReferenceEquals(req.node, slot.Node) || !ReferenceEquals(req.material, slot.Material))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        internal AppendageSlotRing GetOrCreateAppendageRing(AppendageKind kind, Rot4 effFacing, Vector2 size, bool flipped)
-        {
-            AppendageRigSpec spec = AppendageRigCatalog.ResolveSpec(kind, effFacing, flipped);
+            AppendageRigSpec spec = customRigId > 0
+                ? BodySoftPhysics.AppendagePatchRegistry.ResolveSpec(customRigId, effFacing, flipped)
+                : AppendageRigCatalog.ResolveSpec(kind, effFacing, flipped);
             if (!spec.IsValid)
             {
                 return null;
@@ -355,7 +445,7 @@ namespace RatkinMihoEarTailSway
             in ResolvedPawnPhysicsMultipliers mults,
             bool allowDeform = true)
         {
-            if (ring == null)
+            if (ring == null || ring.Topology.ActiveVertices.Length == 0)
             {
                 return null;
             }
@@ -385,6 +475,100 @@ namespace RatkinMihoEarTailSway
             return EvaluateCachedRingMesh(ring, frameCount, in mults);
         }
 
+        internal MihoChestSlotRing GetOrCreateChestRing(
+            ChestBand band,
+            Rot4 facing,
+            Vector2 size,
+            bool flipped,
+            Vector2 bodyUvOffset,
+            Vector2 bodyUvScale)
+        {
+            MihoBreastTopology topology = MihoBreastTopology.GetOrCreate(
+                band, facing, size, flipped, bodyUvOffset, bodyUvScale);
+            for (int i = 0; i < chestRingList.Count; i++)
+            {
+                if (ReferenceEquals(chestRingList[i].Topology, topology))
+                {
+                    return chestRingList[i];
+                }
+            }
+
+            var ring = new MihoChestSlotRing(topology);
+            chestRingList.Add(ring);
+            return ring;
+        }
+
+        internal MihoChestSlotRing GetOrCreateCrossFitChestRing(
+            ChestBand band,
+            Rot4 facing,
+            Vector2 size,
+            bool flipped,
+            Vector2 bodyUvOffset,
+            Vector2 bodyUvScale,
+            UnityEngine.Mesh sourceMesh,
+            int crossFitMeshId,
+            Vector3[] restVertices,
+            Vector2[] restUvs,
+            int[] restTriangles)
+        {
+            MihoBreastTopology topology = MihoBreastTopology.GetOrCreateCrossFit(
+                band, facing, size, flipped, bodyUvOffset, bodyUvScale,
+                sourceMesh, crossFitMeshId, restVertices, restUvs, restTriangles);
+            for (int i = 0; i < chestRingList.Count; i++)
+            {
+                if (ReferenceEquals(chestRingList[i].Topology, topology))
+                {
+                    return chestRingList[i];
+                }
+            }
+
+            var ring = new MihoChestSlotRing(topology);
+            chestRingList.Add(ring);
+            return ring;
+        }
+
+        internal UnityEngine.Mesh EvaluateCachedChestRingMesh(
+            MihoChestSlotRing ring,
+            Rot4 facing,
+            int frameCount,
+            float tailMult,
+            bool allowDeform = true)
+        {
+            if (ring == null)
+            {
+                return null;
+            }
+            if (ring.Topology.ActiveVertices.Length == 0)
+            {
+                return ring.Topology.BindTemplateMesh;
+            }
+
+            MihoBreastTopology topology = ring.Topology;
+            float bakedTailRad = 0f;
+            if (topology.HasBakedSideTail && tailMult > 0.0001f)
+            {
+                if (facing == Rot4.East || facing == Rot4.West)
+                {
+                    bakedTailRad = Solver.EvaluateDragonianSideTailRad(tailMult);
+                }
+                else if (facing == Rot4.North)
+                {
+                    bakedTailRad = Solver.EvaluateDragonianBackTailRad(tailMult);
+                }
+            }
+            if (ChestSolver.CurrentPose.IsNearlyRest && Mathf.Abs(bakedTailRad) < 8e-4f)
+            {
+                return topology.BindTemplateMesh;
+            }
+
+            if (!allowDeform && ring.HasCachedSlot)
+            {
+                return ring.Slots[ring.ActiveSlot];
+            }
+
+            return ring.GetCurrentMesh(PawnId, frameCount, in ChestSolver.CurrentPose, bakedTailRad);
+        }
+
         public UnityEngine.Mesh ResolveRaceChestMesh(
             ChestBand band,
             Rot4 facing,
@@ -399,7 +583,7 @@ namespace RatkinMihoEarTailSway
             MihoBreastTopology topology = MihoBreastTopology.GetOrCreate(
                 band, facing, size, flipped, bodyUvOffset, bodyUvScale);
             float bakedTailRad = 0f;
-            if (band == ChestBand.DragonianLow)
+            if (topology.HasBakedSideTail && tailMult > 0.0001f)
             {
                 if (facing == Rot4.East || facing == Rot4.West)
                 {
@@ -438,53 +622,24 @@ namespace RatkinMihoEarTailSway
             return ring.GetCurrentMesh(PawnId, frameCount, in ChestSolver.CurrentPose, bakedTailRad);
         }
 
-        public UnityEngine.Mesh ResolveSaTextureChestMesh(
-            SaTextureContourBounds saBounds,
-            Rot4 facing,
-            Vector2 size,
-            bool flipped,
-            Vector2 saUvOffset,
-            Vector2 saUvScale,
-            int frameCount,
-            bool allowDeform = true)
-        {
-            MihoBreastTopology topology = MihoBreastTopology.GetOrCreateForSaTexture(
-                facing, size, flipped, saUvOffset, saUvScale, saBounds);
-            if (ChestSolver.CurrentPose.IsNearlyRest)
-            {
-                return topology.BindTemplateMesh;
-            }
-
-            MihoChestSlotRing ring = null;
-            for (int i = 0; i < chestRingList.Count; i++)
-            {
-                if (ReferenceEquals(chestRingList[i].Topology, topology))
-                {
-                    ring = chestRingList[i];
-                    break;
-                }
-            }
-            if (ring == null)
-            {
-                ring = new MihoChestSlotRing(topology);
-                chestRingList.Add(ring);
-            }
-
-            if (!allowDeform && ring.HasCachedSlot)
-            {
-                return ring.Slots[ring.ActiveSlot];
-            }
-
-            return ring.GetCurrentMesh(PawnId, frameCount, in ChestSolver.CurrentPose, 0f);
-        }
-
         public void Dispose()
         {
             pausedSnapValid = false;
-            ActiveLayoutValid = false;
-            if (PawnRef.TryGetTarget(out Pawn pawn) && pawn?.Drawer?.renderer?.renderTree?.rootNode != null)
+            for (int i = 0; i < FacingLayouts.Length; i++)
             {
-                pawn.Drawer.renderer.renderTree.rootNode.requestRecache = true;
+                if (FacingLayouts[i] != null)
+                {
+                    FacingLayouts[i].Valid = false;
+                }
+            }
+            if (PawnRef.TryGetTarget(out Pawn pawn) && pawn?.Drawer?.renderer?.renderTree != null)
+            {
+                PawnRenderTree tree = pawn.Drawer.renderer.renderTree;
+                HarmonyPatch_EarTailRenderTree.RestoreVanillaMeshesIfNeeded(tree);
+                if (tree.rootNode != null)
+                {
+                    tree.rootNode.requestRecache = true;
+                }
             }
             for (int i = 0; i < ringList.Count; i++)
             {
@@ -770,19 +925,40 @@ namespace RatkinMihoEarTailSway
 
     public static class EarTailRuntimeRegistry
     {
+        private readonly struct DynamicMeshEntry
+        {
+            public readonly Vector2 Size;
+            public readonly bool Flipped;
+            public readonly UnityEngine.Mesh RestoreMesh;
+            public readonly int CrossFitMeshId;
+
+            public DynamicMeshEntry(Vector2 size, bool flipped, UnityEngine.Mesh restoreMesh, int crossFitMeshId)
+            {
+                Size = size;
+                Flipped = flipped;
+                RestoreMesh = restoreMesh;
+                CrossFitMeshId = crossFitMeshId;
+            }
+        }
+
         private static readonly Dictionary<int, PawnEarTailRuntime> Runtimes = new(64);
-        private static readonly Dictionary<UnityEngine.Mesh, (Vector2 size, bool flipped)> DynamicMeshMeta =
+        private static readonly Dictionary<UnityEngine.Mesh, DynamicMeshEntry> DynamicMeshMeta =
             new(256, RefEqComparer<UnityEngine.Mesh>.Instance);
         private static readonly List<int> StaleIdsScratch = new(16);
         private static int lastPruneFrame;
 
         public static bool HasAnyDynamicMeshes => DynamicMeshMeta.Count > 0;
 
-        public static void RegisterDynamicMeshMeta(UnityEngine.Mesh mesh, Vector2 size, bool flipped)
+        public static void RegisterDynamicMeshMeta(
+            UnityEngine.Mesh mesh,
+            Vector2 size,
+            bool flipped,
+            UnityEngine.Mesh restoreMesh = null,
+            int crossFitMeshId = 0)
         {
             if (mesh != null)
             {
-                DynamicMeshMeta[mesh] = (size, flipped);
+                DynamicMeshMeta[mesh] = new DynamicMeshEntry(size, flipped, restoreMesh, crossFitMeshId);
             }
         }
 
@@ -796,14 +972,44 @@ namespace RatkinMihoEarTailSway
 
         public static bool TryGetDynamicMeshMeta(UnityEngine.Mesh mesh, out Vector2 size, out bool flipped)
         {
-            if (mesh != null && DynamicMeshMeta.TryGetValue(mesh, out var meta))
+            if (mesh != null && DynamicMeshMeta.TryGetValue(mesh, out DynamicMeshEntry meta))
             {
-                size = meta.size;
-                flipped = meta.flipped;
+                size = meta.Size;
+                flipped = meta.Flipped;
                 return true;
             }
             size = default;
             flipped = false;
+            return false;
+        }
+
+        public static bool TryGetDynamicMeshMeta(
+            UnityEngine.Mesh mesh,
+            out Vector2 size,
+            out bool flipped,
+            out UnityEngine.Mesh restoreMesh)
+        {
+            if (mesh != null && DynamicMeshMeta.TryGetValue(mesh, out DynamicMeshEntry meta))
+            {
+                size = meta.Size;
+                flipped = meta.Flipped;
+                restoreMesh = meta.RestoreMesh;
+                return true;
+            }
+            size = default;
+            flipped = false;
+            restoreMesh = null;
+            return false;
+        }
+
+        public static bool TryGetDynamicMeshCrossFitId(UnityEngine.Mesh mesh, out int crossFitMeshId)
+        {
+            if (mesh != null && DynamicMeshMeta.TryGetValue(mesh, out DynamicMeshEntry meta))
+            {
+                crossFitMeshId = meta.CrossFitMeshId;
+                return true;
+            }
+            crossFitMeshId = 0;
             return false;
         }
 
@@ -814,7 +1020,7 @@ namespace RatkinMihoEarTailSway
             bool flipped)
         {
             SoftAppendageTopology topo = SoftAppendageTopology.GetOrCreate(spec, facing, size, flipped);
-            DynamicMeshMeta[topo.BindTemplateMesh] = (size, flipped);
+            DynamicMeshMeta[topo.BindTemplateMesh] = new DynamicMeshEntry(size, flipped, null, 0);
             return topo;
         }
 
@@ -827,7 +1033,7 @@ namespace RatkinMihoEarTailSway
             Vector2 bodyUvScale)
         {
             MihoBreastTopology topo = MihoBreastTopology.GetOrCreate(band, facing, size, flipped, bodyUvOffset, bodyUvScale);
-            DynamicMeshMeta[topo.BindTemplateMesh] = (size, flipped);
+            DynamicMeshMeta[topo.BindTemplateMesh] = new DynamicMeshEntry(size, flipped, topo.SourceRestoreMesh, topo.Key.CrossFitMeshId);
             return topo;
         }
 
@@ -876,6 +1082,7 @@ namespace RatkinMihoEarTailSway
                 rt.Dispose();
             }
             Runtimes.Clear();
+            MihoBreastTopology.ClearCrossFitCache();
         }
 
         private static void PruneStale(int frameCount)

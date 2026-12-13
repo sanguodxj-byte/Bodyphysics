@@ -164,6 +164,76 @@ namespace RatkinMihoEarTailSway
         AyaZoichorWings = 99,
         AyaOutermWings = 100,
         AyaOutermWingsEvolved = 101,
+
+        // 28. Anthrosonae Biotech Cosmetic Genes (16 Ears, 15 Tails, 1 Griffin Wings; No Chest / No Fur)
+        AnthroEarShort = 102,
+        AnthroEarTall = 103,
+        AnthroEarRabbit = 104,
+        AnthroEarWide = 105,
+        AnthroEarShark = 106,
+        AnthroEarDroopy = 107,
+        AnthroTailStub = 108,
+        AnthroTailStubHigh = 109,
+        AnthroTailCurled = 110,
+        AnthroTailGriff = 111,
+        AnthroTailLong = 112,
+        AnthroTailCow = 113,
+        AnthroTailHyena = 114,
+        AnthroTailShark = 115,
+        AnthroGriffWings = 116,
+
+        // 29. Vivi Race (gguake.race.vivi: Antennae + Upper/Lower Bee Wings)
+        ViviAntennaLeft = 117,
+        ViviAntennaRight = 118,
+        ViviUpperWingLeft = 119,
+        ViviUpperWingRight = 120,
+        ViviWingLeft = 121,
+        ViviWingRight = 122,
+
+        // 30. Anty, Nyaron, Revia (HAR & Biotech), Bori
+        AntyEarLeft = 123,
+        AntyEarRight = 124,
+        AntyTail = 125,
+        NyaronEarLeft = 126,
+        NyaronEarRight = 127,
+        NyaronTail = 128,
+        ReviaEarLeft = 129,
+        ReviaEarRight = 130,
+        ReviaDualEar = 131,
+        ReviaTail = 132,
+        BoriEarLeft = 133,
+        BoriEarRight = 134,
+        BoriTail = 135,
+
+        // 31. Ayameduki Extended Races (Nearmare, Xenoorca, Littluna, Solark, Qualeela)
+        AyaNearmareWings = 136,
+        AyaXenoorcaGills = 137,
+        AyaXenoorcaFillet = 138,
+        AyaLittlunaWings = 139,
+        AyaSolarkWings = 140,
+        AyaQualeelaWings = 141,
+
+        // 32. Monstergirl Races & Major Biotech Xenotype Packs (VRE, Alpha Genes, Big & Small)
+        MonstergirlTail = 142,
+        MonstergirlWings = 143,
+        VreSauridFrilledEars = 144,
+        VreSauridGeckoTail = 145,
+        VreLycanWolfTail = 146,
+        VreInsectorAntennae = 147,
+        BiotechWideWings = 148,
+
+        // 33. SnowRabbit (雪兔族: Upright SR Ears + Lop BLUECUP/LAZY Ears + Round STAR Ears + Cotton & Long Tails)
+        SnowRabbitEarLeft = 149,
+        SnowRabbitEarRight = 150,
+        SnowRabbitLopEarLeft = 151,
+        SnowRabbitLopEarRight = 152,
+        SnowRabbitStarEarLeft = 153,
+        SnowRabbitStarEarRight = 154,
+        SnowRabbitTail = 155,
+        SnowRabbitLongTail = 156,
+
+        // 250. Dynamic custom XML / Workbench-calibrated appendage rig (distinguished by CustomRigId)
+        CustomXmlAppendage = 250,
     }
 
     public enum AppendageSlot : byte
@@ -187,6 +257,7 @@ namespace RatkinMihoEarTailSway
         public readonly float MaxTipRad;
         public readonly bool IsDualSymmetric;
         public readonly bool IsValid;
+        public readonly int CustomRigId;
 
         public AppendageRigSpec(
             AppendageKind kind,
@@ -196,7 +267,8 @@ namespace RatkinMihoEarTailSway
             float maxRootDeg,
             float maxTipDeg,
             bool isDualSymmetric = false,
-            bool isValid = true)
+            bool isValid = true,
+            int customRigId = 0)
         {
             Kind = kind;
             Slot = slot;
@@ -206,6 +278,7 @@ namespace RatkinMihoEarTailSway
             MaxTipRad = maxTipDeg * Mathf.Deg2Rad;
             IsDualSymmetric = isDualSymmetric;
             IsValid = isValid;
+            CustomRigId = customRigId;
         }
     }
 
@@ -253,7 +326,8 @@ namespace RatkinMihoEarTailSway
                 return false;
             }
 
-            if (parms.Portrait || parms.flags.FlagSet(PawnRenderFlags.Cache) || parms.Statue)
+            bool isCalibPreview = ReferenceEquals(pawn, Dialog_BodyPhysicsCalibrator.ActiveLivePreviewPawn);
+            if (!isCalibPreview && (parms.Portrait || parms.flags.FlagSet(PawnRenderFlags.Cache) || parms.Statue))
             {
                 return false;
             }
@@ -271,6 +345,16 @@ namespace RatkinMihoEarTailSway
         public static bool IsAhoge(AppendageKind kind)
         {
             return kind == AppendageKind.MiliraAhoge || kind == AppendageKind.WolfeinAhoge;
+        }
+
+        public static bool IsAnthrosonae(AppendageKind kind)
+        {
+            return kind >= AppendageKind.AnthroEarShort && kind <= AppendageKind.AnthroGriffWings;
+        }
+
+        public static bool IsReviaBiotech(AppendageKind kind)
+        {
+            return kind >= AppendageKind.ReviaEarLeft && kind <= AppendageKind.ReviaTail;
         }
 
         public static AppendageKind ClassifyBodyAddonDef(object addon)
@@ -738,7 +822,159 @@ namespace RatkinMihoEarTailSway
             if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "BodyAttachments/FurryTail", "BodyAttachments/SmoothTail"))
                 return AppendageKind.BiotechTail;
 
-            // --- 22. Generic HAR Race Fallback (Revia, Orassan, Anty, & sub-mods) ---
+            // --- 21c. Anthrosonae (ATK.Anthrosonae: 16 Ears, 15 Tails, 1 Griffin Wings; Fur & Headbones excluded) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Anthrosonae/") || Contains(partName, "ATK_Anthro"))
+            {
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "Headbones", "FacialOverlays", "/Bodies/", "/Heads/")
+                    || Contains(partName, "Headbone")
+                    || Contains(partName, "FacialStripes")
+                    || Contains(partName, "Fur")
+                    || Contains(partName, "Skin"))
+                {
+                    return AppendageKind.None;
+                }
+
+                if (Contains3(addonPath, propTexPath, matTexName, "AnthrogriffBackbone") || Contains(partName, "AnthrogriffBackbone"))
+                    return AppendageKind.AnthroGriffWings;
+
+                if (Contains3(addonPath, propTexPath, matTexName, "HeadAttachments/Ears/") || Contains(partName, "Ears"))
+                {
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrogoatEarsB") || Contains(partName, "Ears_Droopy"))
+                        return AppendageKind.AnthroEarDroopy;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrorabbitEars") || Contains(partName, "AnthrorabbitEars"))
+                        return AppendageKind.AnthroEarRabbit;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrosharkEars") || Contains(partName, "AnthrosharkEars"))
+                        return AppendageKind.AnthroEarShark;
+                    if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AnthrocowEars", "AnthrodeerEars", "AnthrodrakeEars", "AnthrogoatEarsA"))
+                        return AppendageKind.AnthroEarWide;
+                    if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AnthrofoxEars", "AnthrohorseEars", "AnthrohyenaEars", "AnthrowolfEars"))
+                        return AppendageKind.AnthroEarTall;
+                    return AppendageKind.AnthroEarShort;
+                }
+
+                if (Contains3(addonPath, propTexPath, matTexName, "BodyAttachments/Tails/") || Contains(partName, "Tail"))
+                {
+                    if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AnthrobearTail", "AnthropandaTail", "AnthrogoatTail"))
+                        return AppendageKind.AnthroTailStub;
+                    if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AnthrodeerTail", "AnthrorabbitTail"))
+                        return AppendageKind.AnthroTailStubHigh;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrogriffTail"))
+                        return AppendageKind.AnthroTailGriff;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrosharkTail"))
+                        return AppendageKind.AnthroTailShark;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrocowTail"))
+                        return AppendageKind.AnthroTailCow;
+                    if (Contains3(addonPath, propTexPath, matTexName, "AnthrohyenaTail"))
+                        return AppendageKind.AnthroTailHyena;
+                    if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AnthrodrakeTail", "AnthrohorseTail", "AnthrowolfTail"))
+                        return AppendageKind.AnthroTailLong;
+                    return AppendageKind.AnthroTailCurled;
+                }
+
+                return AppendageKind.None;
+            }
+
+            // --- 21d. Vivi Race (gguake.race.vivi: Antennae + Upper/Lower Wings) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Pawn/Vivi/BodyParts/"))
+            {
+                if (Contains3(addonPath, propTexPath, matTexName, "AntennaL")) return AppendageKind.ViviAntennaLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "AntennaR")) return AppendageKind.ViviAntennaRight;
+                if (Contains3(addonPath, propTexPath, matTexName, "UpperWingL")) return AppendageKind.ViviUpperWingLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "UpperWingR")) return AppendageKind.ViviUpperWingRight;
+                if (Contains3(addonPath, propTexPath, matTexName, "WingL")) return AppendageKind.ViviWingLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "WingR")) return AppendageKind.ViviWingRight;
+                return AppendageKind.None;
+            }
+
+            // --- 21e. Anty the War Ant (Roo.AntyRaceMod) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Antylike/"))
+            {
+                if (Contains3(addonPath, propTexPath, matTexName, "Antylike/Ear/EarL/")) return AppendageKind.AntyEarLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "Antylike/Ear/EarR/")) return AppendageKind.AntyEarRight;
+                if (Contains3(addonPath, propTexPath, matTexName, "Antylike/Tails/ATTail")) return AppendageKind.AntyTail;
+                return AppendageKind.None;
+            }
+
+            // --- 21f. Nyaron Race (Farmradish.Nyaron) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Cat_LeftFrontEar") || Contains3(addonPath, propTexPath, matTexName, "Cat_LeftBackEar"))
+                return AppendageKind.NyaronEarLeft;
+            if (Contains3(addonPath, propTexPath, matTexName, "Cat_RightFrontEar") || Contains3(addonPath, propTexPath, matTexName, "Cat_RightBackEar"))
+                return AppendageKind.NyaronEarRight;
+            if (Contains3(addonPath, propTexPath, matTexName, "Things/Pawn/Addons/Tails/Tail")
+                && !Contains3(addonPath, propTexPath, matTexName, "DogTail")
+                && !Contains3(addonPath, propTexPath, matTexName, "SPTail"))
+                return AppendageKind.NyaronTail;
+
+            // --- 21g. Revia Race (HAR & Biotech: Fox Ears + 1..9 Tails) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Things/Ears/") || Contains(partName, "Revia"))
+            {
+                if (Contains3(addonPath, propTexPath, matTexName, "EarNone")) return AppendageKind.None;
+                if (Contains3(addonPath, propTexPath, matTexName, "EarLeft")) return AppendageKind.ReviaEarLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "EarRight")) return AppendageKind.ReviaEarRight;
+                if (Contains3(addonPath, propTexPath, matTexName, "EarMerged")) return AppendageKind.ReviaDualEar;
+            }
+            if (Contains3(addonPath, propTexPath, matTexName, "Things/Tails/Tail"))
+                return AppendageKind.ReviaTail;
+
+            // --- 21h. Bori Race (Millap.Bori) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "Bori_EarLeft")) return AppendageKind.BoriEarLeft;
+            if (Contains3(addonPath, propTexPath, matTexName, "Bori_EarRight")) return AppendageKind.BoriEarRight;
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "Addons/Tails/DogTail", "Addons/Tails/SPTail"))
+                return AppendageKind.BoriTail;
+
+            // --- 21i. Ayameduki Extended Races (Nearmare, Xenoorca, Littluna, Solark, Qualeela) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_NM/body_P/Wing")) return AppendageKind.AyaNearmareWings;
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_XO/body_P/Gills")) return AppendageKind.AyaXenoorcaGills;
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_XO/body_P/Fillet")) return AppendageKind.AyaXenoorcaFillet;
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_LL/body_P/Wing")) return AppendageKind.AyaLittlunaWings;
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_SA/body_P/Wing")) return AppendageKind.AyaSolarkWings;
+            if (Contains3(addonPath, propTexPath, matTexName, "HAR_QL/body_P/Wing")) return AppendageKind.AyaQualeelaWings;
+
+            // --- 21j. Monstergirl Races (Razar1.MonstergirlRaces) ---
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "Catgirl/Tail/", "Foxgirl/Tail/", "Dragongirl/Tail/"))
+                return AppendageKind.MonstergirlTail;
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "ForestFairy/Wings/", "IceFairy/Wings/", "Harpy/Wings/"))
+                return AppendageKind.MonstergirlWings;
+
+            // --- 21k. Major Biotech Xenotype Packs (VRE Saurid/Lycanthrope/Insector, Alpha Genes, Big & Small) ---
+            if (Contains3(addonPath, propTexPath, matTexName, "FrilledEars"))
+                return AppendageKind.VreSauridFrilledEars;
+            if (Contains3(addonPath, propTexPath, matTexName, "GeckoTail"))
+                return AppendageKind.VreSauridGeckoTail;
+            if (Contains3(addonPath, propTexPath, matTexName, "BodyAttachments/WolfTail"))
+                return AppendageKind.VreLycanWolfTail;
+            if (Contains3(addonPath, propTexPath, matTexName, "InsectoidAntennas"))
+                return AppendageKind.VreInsectorAntennae;
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "AG_BatWings", "AG_DemonWings", "AG_BumbledroneWings")
+                || ContainsAnyIn3(addonPath, propTexPath, matTexName, "BS_BodyAttachments/BS_Wings/", "BS_DemonWings"))
+                return AppendageKind.BiotechWideWings;
+
+            // --- 21l. SnowRabbit (雪兔族: Gugustar.SnowRabbitRaceBeta) ---
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "SR_Bodies/SREar/", "SR_EarLeft", "SR_EarRight")
+                || ContainsAnyIn3(addonPath, propTexPath, matTexName, "BLUECUP_Ear", "LAZY_Ear", "STAR_Ear", "BSR_Ear"))
+            {
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "BLUECUP_EarLeft", "LAZY_EarLeft"))
+                    return AppendageKind.SnowRabbitLopEarLeft;
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "BLUECUP_EarRight", "LAZY_EarRight"))
+                    return AppendageKind.SnowRabbitLopEarRight;
+                if (Contains3(addonPath, propTexPath, matTexName, "STAR_EarLeft"))
+                    return AppendageKind.SnowRabbitStarEarLeft;
+                if (Contains3(addonPath, propTexPath, matTexName, "STAR_EarRight"))
+                    return AppendageKind.SnowRabbitStarEarRight;
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "SR_EarLeft", "BSR_EarLeft"))
+                    return AppendageKind.SnowRabbitEarLeft;
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "SR_EarRight", "BSR_EarRight"))
+                    return AppendageKind.SnowRabbitEarRight;
+            }
+            if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "SR_Bodies/SRTail/", "SR_Tail", "BSR_Tail")
+                || ContainsAnyIn3(addonPath, propTexPath, matTexName, "BLUECUP_Tail", "LAZY_Tail", "STAR_Tail"))
+            {
+                if (ContainsAnyIn3(addonPath, propTexPath, matTexName, "BLUECUP_Tail", "LAZY_Tail", "STAR_Tail"))
+                    return AppendageKind.SnowRabbitLongTail;
+                return AppendageKind.SnowRabbitTail;
+            }
+
+            // --- 22. Generic HAR & Biotech Gene Fallback (VRE, Alpha Genes, Big & Small, Roo's Faun, Monstergirl, etc.) ---
             if (isBodyAddon)
             {
                 if (ContainsAnyIn5(addonPath, propTexPath, matTexName, partName, partLabel, "Ear", "Antenna", "Atenna", "Feeler", "Gill"))
@@ -757,7 +993,9 @@ namespace RatkinMihoEarTailSway
                         return AppendageKind.GenericWingRight;
                     return AppendageKind.GenericDualWing;
                 }
-                if (!alignWithHead && Contains5(addonPath, propTexPath, matTexName, partName, partLabel, "Tail"))
+                if (!alignWithHead && (Contains5(addonPath, propTexPath, matTexName, partName, partLabel, "Tail")
+                    || Contains5(addonPath, propTexPath, matTexName, partName, partLabel, "Tentacle")
+                    || Contains5(addonPath, propTexPath, matTexName, partName, partLabel, "Fin")))
                 {
                     return AppendageKind.GenericTail;
                 }
@@ -788,30 +1026,30 @@ namespace RatkinMihoEarTailSway
                     if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.512f, 0.655f, 0.480f, 0.390f, 7.2f, 13.0f);
                     return Spec(kind, AppendageSlot.Tail, 0.655f, 0.595f, 0.355f, 0.490f, 7.2f, 13.0f);
 
-                // --- 2. Milira (4-Wing Front vs Behind Split + Blank Side Guards) ---
+                // --- 2. Milira (Unified 2-Layer Wing Rig: Front & Behind share identical shoulder-to-tip UV rig so inner root & outer feathers sway as one seamless wing) ---
                 case AppendageKind.MiliraWingLeft:
                     if (facing == Rot4.East) return default;
-                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.685f, 0.535f, 0.520f, 0.165f, 4.5f, 8.2f);
-                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.365f, 0.365f, 0.495f, 0.190f, 4.5f, 8.2f);
-                    if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.LeftWing, 0.425f, 0.495f, 0.545f, 0.165f, 4.5f, 8.2f);
-                    return Spec(kind, AppendageSlot.LeftWing, 0.575f, 0.495f, 0.455f, 0.165f, 4.5f, 8.2f);
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.545f, 0.460f, 0.815f, 0.250f, 4.5f, 8.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.480f, 0.460f, 0.215f, 0.180f, 4.5f, 8.2f);
+                    if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.LeftWing, 0.515f, 0.455f, 0.335f, 0.085f, 4.5f, 8.2f);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.485f, 0.455f, 0.665f, 0.085f, 4.5f, 8.2f);
 
                 case AppendageKind.MiliraWingRight:
                     if (facing == Rot4.West) return default;
-                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.315f, 0.535f, 0.465f, 0.165f, 4.5f, 8.2f);
-                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.635f, 0.365f, 0.505f, 0.190f, 4.5f, 8.2f);
-                    return Spec(kind, AppendageSlot.RightWing, 0.575f, 0.485f, 0.445f, 0.175f, 4.5f, 8.2f);
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.455f, 0.460f, 0.185f, 0.250f, 4.5f, 8.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.520f, 0.460f, 0.785f, 0.180f, 4.5f, 8.2f);
+                    return Spec(kind, AppendageSlot.RightWing, 0.485f, 0.455f, 0.665f, 0.085f, 4.5f, 8.2f);
 
                 case AppendageKind.MiliraWingLeftBehind:
                     if (facing == Rot4.West) return default;
-                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.555f, 0.455f, 0.745f, 0.565f, 4.5f, 8.2f);
-                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.475f, 0.465f, 0.215f, 0.135f, 4.5f, 8.2f);
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.545f, 0.460f, 0.815f, 0.250f, 4.5f, 8.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.480f, 0.460f, 0.215f, 0.180f, 4.5f, 8.2f);
                     return Spec(kind, AppendageSlot.LeftWing, 0.485f, 0.455f, 0.665f, 0.085f, 4.5f, 8.2f);
 
                 case AppendageKind.MiliraWingRightBehind:
                     if (facing == Rot4.East) return default;
-                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.445f, 0.455f, 0.255f, 0.565f, 4.5f, 8.2f);
-                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.525f, 0.465f, 0.785f, 0.135f, 4.5f, 8.2f);
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.455f, 0.460f, 0.185f, 0.250f, 4.5f, 8.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.520f, 0.460f, 0.785f, 0.180f, 4.5f, 8.2f);
                     if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.RightWing, 0.515f, 0.455f, 0.335f, 0.085f, 4.5f, 8.2f);
                     return Spec(kind, AppendageSlot.RightWing, 0.485f, 0.455f, 0.665f, 0.085f, 4.5f, 8.2f);
 
@@ -1302,6 +1540,252 @@ namespace RatkinMihoEarTailSway
                         return Spec(kind, AppendageSlot.DualSymmetricWing, 0.450f, 0.580f, 0.150f, 0.380f, 4.0f, 7.2f, isDualSymmetric: true);
                     return Spec(kind, AppendageSlot.LeftWing, 0.485f, 0.580f, 0.180f, 0.420f, 4.0f, 7.2f);
 
+                // --- 29. Anthrosonae (ATK.Anthrosonae: 16 Ears, 15 Tails, 1 Griffin Wings) ---
+                case AppendageKind.AnthroEarShort:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.365f, 0.560f, 0.285f, 0.675f, 5.4f, 9.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.445f, 0.560f, 0.385f, 0.680f, 5.4f, 9.2f);
+
+                case AppendageKind.AnthroEarTall:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.380f, 0.580f, 0.325f, 0.780f, 6.2f, 10.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.445f, 0.580f, 0.440f, 0.770f, 6.2f, 10.6f);
+
+                case AppendageKind.AnthroEarRabbit:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.360f, 0.580f, 0.330f, 0.940f, 6.5f, 11.4f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.440f, 0.580f, 0.480f, 0.940f, 6.5f, 11.4f);
+
+                case AppendageKind.AnthroEarWide:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.365f, 0.550f, 0.175f, 0.600f, 5.8f, 9.8f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.460f, 0.540f, 0.265f, 0.590f, 5.8f, 9.8f);
+
+                case AppendageKind.AnthroEarShark:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.365f, 0.575f, 0.230f, 0.740f, 5.6f, 9.5f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.455f, 0.570f, 0.320f, 0.720f, 5.6f, 9.5f);
+
+                case AppendageKind.AnthroEarDroopy:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.365f, 0.550f, 0.180f, 0.360f, 5.8f, 10.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.460f, 0.560f, 0.300f, 0.360f, 5.8f, 10.2f);
+
+                case AppendageKind.AnthroTailStub:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.660f, 0.500f, 0.460f, 4.5f, 8.0f);
+                    return Spec(kind, AppendageSlot.Tail, 0.900f, 0.560f, 0.650f, 0.560f, 4.5f, 8.0f);
+
+                case AppendageKind.AnthroTailStubHigh:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.800f, 0.500f, 0.580f, 4.5f, 8.0f);
+                    return Spec(kind, AppendageSlot.Tail, 0.880f, 0.640f, 0.660f, 0.640f, 4.5f, 8.0f);
+
+                case AppendageKind.AnthroTailCurled:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.630f, 0.600f, 0.140f, 0.540f, 6.2f, 11.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.480f, 0.680f, 0.480f, 0.120f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.Tail, 0.890f, 0.550f, 0.280f, 0.480f, 6.2f, 11.2f);
+
+                case AppendageKind.AnthroTailGriff:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.630f, 0.600f, 0.150f, 0.720f, 6.0f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.480f, 0.680f, 0.340f, 0.120f, 6.0f, 10.8f);
+                    return Spec(kind, AppendageSlot.Tail, 0.890f, 0.560f, 0.240f, 0.680f, 6.0f, 10.8f);
+
+                case AppendageKind.AnthroTailLong:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.620f, 0.640f, 0.140f, 0.420f, 6.2f, 11.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.480f, 0.740f, 0.500f, 0.160f, 6.2f, 11.0f);
+                    return Spec(kind, AppendageSlot.Tail, 0.880f, 0.580f, 0.300f, 0.180f, 6.2f, 11.0f);
+
+                case AppendageKind.AnthroTailCow:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.620f, 0.620f, 0.240f, 0.500f, 6.0f, 10.5f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.480f, 0.700f, 0.440f, 0.250f, 6.0f, 10.5f);
+                    return Spec(kind, AppendageSlot.Tail, 0.900f, 0.560f, 0.480f, 0.480f, 6.0f, 10.5f);
+
+                case AppendageKind.AnthroTailHyena:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.860f, 0.560f, 0.480f, 0.520f, 5.8f, 10.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.480f, 0.680f, 0.400f, 0.220f, 5.8f, 10.2f);
+                    return Spec(kind, AppendageSlot.Tail, 0.680f, 0.640f, 0.240f, 0.740f, 5.8f, 10.2f);
+
+                case AppendageKind.AnthroTailShark:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.780f, 0.600f, 0.180f, 0.680f, 5.8f, 10.5f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.520f, 0.860f, 0.480f, 0.100f, 5.8f, 10.5f);
+                    return Spec(kind, AppendageSlot.Tail, 0.780f, 0.660f, 0.120f, 0.140f, 5.8f, 10.5f);
+
+                case AppendageKind.AnthroGriffWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.445f, 0.595f, 0.240f, 0.340f, 4.2f, 7.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.445f, 0.595f, 0.220f, 0.350f, 4.2f, 7.6f);
+
+                // --- 30. Vivi Race (Antennae + Upper/Lower Bee Wings) ---
+                case AppendageKind.ViviAntennaLeft:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.620f, 0.610f, 0.725f, 0.635f, 6.2f, 11.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.380f, 0.670f, 0.300f, 0.820f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.610f, 0.610f, 0.700f, 0.690f, 6.2f, 11.2f);
+
+                case AppendageKind.ViviAntennaRight:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.380f, 0.610f, 0.275f, 0.635f, 6.2f, 11.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.620f, 0.670f, 0.700f, 0.820f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.540f, 0.610f, 0.600f, 0.750f, 6.2f, 11.2f);
+
+                case AppendageKind.ViviUpperWingLeft:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.520f, 0.580f, 0.740f, 0.720f, 4.6f, 8.4f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.480f, 0.580f, 0.260f, 0.720f, 4.6f, 8.4f);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.380f, 0.580f, 0.140f, 0.660f, 4.6f, 8.4f);
+
+                case AppendageKind.ViviUpperWingRight:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.480f, 0.580f, 0.260f, 0.720f, 4.6f, 8.4f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.520f, 0.580f, 0.740f, 0.720f, 4.6f, 8.4f);
+                    return Spec(kind, AppendageSlot.RightWing, 0.350f, 0.580f, 0.180f, 0.720f, 4.6f, 8.4f);
+
+                case AppendageKind.ViviWingLeft:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftWing, 0.515f, 0.525f, 0.680f, 0.380f, 4.4f, 8.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftWing, 0.485f, 0.525f, 0.320f, 0.380f, 4.4f, 8.0f);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.420f, 0.525f, 0.220f, 0.480f, 4.4f, 8.0f);
+
+                case AppendageKind.ViviWingRight:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.485f, 0.525f, 0.320f, 0.380f, 4.4f, 8.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.515f, 0.525f, 0.680f, 0.380f, 4.4f, 8.0f);
+                    return Spec(kind, AppendageSlot.RightWing, 0.400f, 0.525f, 0.200f, 0.420f, 4.4f, 8.0f);
+
+                // --- 31. Anty, Nyaron, Revia, Bori ---
+                case AppendageKind.AntyEarLeft:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.580f, 0.600f, 0.720f, 0.430f, 6.2f, 11.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.420f, 0.600f, 0.280f, 0.430f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.420f, 0.600f, 0.280f, 0.430f, 6.2f, 11.2f);
+
+                case AppendageKind.AntyEarRight:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.420f, 0.600f, 0.280f, 0.430f, 6.2f, 11.2f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.580f, 0.600f, 0.720f, 0.430f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.580f, 0.600f, 0.720f, 0.430f, 6.2f, 11.2f);
+
+                case AppendageKind.AntyTail:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.440f, 0.500f, 0.250f, 4.5f, 8.0f);
+                    return Spec(kind, AppendageSlot.Tail, 0.420f, 0.400f, 0.240f, 0.280f, 4.5f, 8.0f);
+
+                case AppendageKind.NyaronEarLeft:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.600f, 0.600f, 0.670f, 0.730f, 6.0f, 10.4f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.370f, 0.600f, 0.300f, 0.700f, 6.0f, 10.4f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.550f, 0.600f, 0.550f, 0.700f, 6.0f, 10.4f);
+
+                case AppendageKind.NyaronEarRight:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.380f, 0.600f, 0.310f, 0.730f, 6.0f, 10.4f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.620f, 0.600f, 0.690f, 0.700f, 6.0f, 10.4f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.450f, 0.600f, 0.450f, 0.700f, 6.0f, 10.4f);
+
+                case AppendageKind.NyaronTail:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.400f, 0.500f, 0.620f, 6.2f, 11.2f);
+                    return Spec(kind, AppendageSlot.Tail, 0.560f, 0.420f, 0.380f, 0.640f, 6.2f, 11.2f);
+
+                case AppendageKind.ReviaEarLeft:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.600f, 0.600f, 0.650f, 0.820f, 6.0f, 10.6f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.380f, 0.600f, 0.320f, 0.820f, 6.0f, 10.6f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.600f, 0.600f, 0.650f, 0.820f, 6.0f, 10.6f);
+
+                case AppendageKind.ReviaEarRight:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.380f, 0.600f, 0.320f, 0.820f, 6.0f, 10.6f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.600f, 0.600f, 0.650f, 0.820f, 6.0f, 10.6f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.600f, 0.600f, 0.650f, 0.820f, 6.0f, 10.6f);
+
+                case AppendageKind.ReviaDualEar:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.380f, 0.600f, 0.320f, 0.820f, 6.0f, 10.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.600f, 0.600f, 0.650f, 0.820f, 6.0f, 10.6f);
+
+                case AppendageKind.ReviaTail:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.380f, 0.540f, 0.860f, 5.8f, 10.5f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.620f, 0.540f, 0.120f, 5.8f, 10.5f);
+                    return Spec(kind, AppendageSlot.Tail, 0.550f, 0.640f, 0.160f, 0.220f, 5.8f, 10.5f);
+
+                case AppendageKind.BoriEarLeft:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.580f, 0.580f, 0.620f, 0.700f, 5.8f, 10.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.420f, 0.580f, 0.380f, 0.700f, 5.8f, 10.0f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.520f, 0.580f, 0.520f, 0.720f, 5.8f, 10.0f);
+
+                case AppendageKind.BoriEarRight:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.420f, 0.580f, 0.380f, 0.700f, 5.8f, 10.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.580f, 0.580f, 0.620f, 0.700f, 5.8f, 10.0f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.480f, 0.580f, 0.480f, 0.720f, 5.8f, 10.0f);
+
+                case AppendageKind.BoriTail:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.380f, 0.500f, 0.260f, 5.8f, 10.2f);
+                    return Spec(kind, AppendageSlot.Tail, 0.340f, 0.340f, 0.220f, 0.440f, 5.8f, 10.2f);
+
+                // --- 32. Ayameduki Extended Races ---
+                case AppendageKind.AyaNearmareWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.390f, 0.550f, 0.140f, 0.380f, 4.2f, 7.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.390f, 0.550f, 0.140f, 0.380f, 4.2f, 7.6f);
+
+                case AppendageKind.AyaXenoorcaGills:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.430f, 0.710f, 0.370f, 0.780f, 5.2f, 9.0f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.470f, 0.710f, 0.420f, 0.780f, 5.2f, 9.0f);
+
+                case AppendageKind.AyaXenoorcaFillet:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.430f, 0.580f, 0.180f, 0.780f, 4.2f, 7.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.430f, 0.580f, 0.180f, 0.780f, 4.2f, 7.6f);
+
+                case AppendageKind.AyaLittlunaWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.420f, 0.540f, 0.160f, 0.780f, 4.4f, 7.8f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.420f, 0.540f, 0.200f, 0.800f, 4.4f, 7.8f);
+
+                case AppendageKind.AyaSolarkWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.420f, 0.500f, 0.080f, 0.420f, 4.0f, 7.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.420f, 0.500f, 0.120f, 0.560f, 4.0f, 7.2f);
+
+                case AppendageKind.AyaQualeelaWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.420f, 0.560f, 0.140f, 0.740f, 4.0f, 7.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.360f, 0.560f, 0.100f, 0.780f, 4.0f, 7.2f);
+
+                // --- 33. Monstergirl Races & Major Biotech Xenotype Packs ---
+                case AppendageKind.MonstergirlTail:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.400f, 0.340f, 0.220f, 0.440f, 6.0f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.260f, 0.500f, 0.080f, 6.0f, 10.8f);
+                    return Spec(kind, AppendageSlot.Tail, 0.340f, 0.340f, 0.140f, 0.220f, 6.0f, 10.8f);
+
+                case AppendageKind.MonstergirlWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.430f, 0.520f, 0.140f, 0.440f, 4.2f, 7.6f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.640f, 0.480f, 0.400f, 0.240f, 4.2f, 7.6f);
+
+                case AppendageKind.VreSauridFrilledEars:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.380f, 0.480f, 0.220f, 0.540f, 5.4f, 9.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.480f, 0.480f, 0.360f, 0.520f, 5.4f, 9.2f);
+
+                case AppendageKind.VreSauridGeckoTail:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.440f, 0.400f, 0.320f, 0.660f, 6.0f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.580f, 0.560f, 0.200f, 6.0f, 10.8f);
+                    return Spec(kind, AppendageSlot.Tail, 0.620f, 0.540f, 0.240f, 0.440f, 6.0f, 10.8f);
+
+                case AppendageKind.VreLycanWolfTail:
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.360f, 0.500f, 0.780f, 6.0f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.500f, 0.620f, 0.500f, 0.100f, 6.0f, 10.8f);
+                    return Spec(kind, AppendageSlot.Tail, 0.720f, 0.520f, 0.240f, 0.320f, 6.0f, 10.8f);
+
+                case AppendageKind.VreInsectorAntennae:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricEar, 0.420f, 0.580f, 0.280f, 0.800f, 6.2f, 11.0f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.RightEar, 0.560f, 0.580f, 0.480f, 0.800f, 6.2f, 11.0f);
+
+                case AppendageKind.BiotechWideWings:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.DualSymmetricWing, 0.420f, 0.560f, 0.080f, 0.420f, 4.0f, 7.2f, isDualSymmetric: true);
+                    return Spec(kind, AppendageSlot.LeftWing, 0.440f, 0.560f, 0.120f, 0.380f, 4.0f, 7.2f);
+
                 case AppendageKind.GenericDualWing:
                     if (facing == Rot4.South || facing == Rot4.North)
                         return Spec(kind, AppendageSlot.DualSymmetricWing, 0.420f, 0.540f, 0.120f, 0.420f, 4.2f, 7.5f, isDualSymmetric: true);
@@ -1337,6 +1821,56 @@ namespace RatkinMihoEarTailSway
                     if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightWing, 0.440f, 0.535f, 0.240f, 0.360f, 4.0f, 7.2f);
                     if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightWing, 0.560f, 0.535f, 0.760f, 0.360f, 4.0f, 7.2f);
                     return Spec(kind, AppendageSlot.RightWing, 0.470f, 0.525f, 0.220f, 0.240f, 4.0f, 7.2f);
+
+                // --- 33. SnowRabbit (雪兔族: Upright SR Ears + Lop BLUECUP/LAZY Ears + Round STAR Ears + Cotton & Long Tails) ---
+                case AppendageKind.SnowRabbitEarLeft:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.595f, 0.600f, 0.535f, 0.778f, 6.2f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.405f, 0.600f, 0.465f, 0.778f, 6.2f, 10.8f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.420f, 0.600f, 0.480f, 0.778f, 6.2f, 10.8f);
+
+                case AppendageKind.SnowRabbitEarRight:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.405f, 0.600f, 0.465f, 0.778f, 6.2f, 10.8f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.595f, 0.600f, 0.535f, 0.778f, 6.2f, 10.8f);
+                    if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.RightEar, 0.580f, 0.600f, 0.520f, 0.778f, 6.2f, 10.8f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.420f, 0.600f, 0.480f, 0.778f, 6.2f, 10.8f);
+
+                case AppendageKind.SnowRabbitLopEarLeft:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.645f, 0.715f, 0.635f, 0.480f, 6.5f, 11.5f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.355f, 0.715f, 0.365f, 0.480f, 6.5f, 11.5f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.372f, 0.708f, 0.390f, 0.485f, 6.5f, 11.5f);
+
+                case AppendageKind.SnowRabbitLopEarRight:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.355f, 0.715f, 0.365f, 0.480f, 6.5f, 11.5f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.645f, 0.715f, 0.635f, 0.480f, 6.5f, 11.5f);
+                    if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.RightEar, 0.628f, 0.708f, 0.610f, 0.485f, 6.5f, 11.5f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.372f, 0.708f, 0.390f, 0.485f, 6.5f, 11.5f);
+
+                case AppendageKind.SnowRabbitStarEarLeft:
+                    if (facing == Rot4.West) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.LeftEar, 0.585f, 0.585f, 0.642f, 0.645f, 4.5f, 8.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.LeftEar, 0.415f, 0.585f, 0.358f, 0.645f, 4.5f, 8.0f);
+                    return Spec(kind, AppendageSlot.LeftEar, 0.415f, 0.585f, 0.358f, 0.645f, 4.5f, 8.0f);
+
+                case AppendageKind.SnowRabbitStarEarRight:
+                    if (facing == Rot4.East) return default;
+                    if (facing == Rot4.South) return Spec(kind, AppendageSlot.RightEar, 0.415f, 0.585f, 0.358f, 0.645f, 4.5f, 8.0f);
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.RightEar, 0.585f, 0.585f, 0.642f, 0.645f, 4.5f, 8.0f);
+                    if (facing == Rot4.West && !flipped) return Spec(kind, AppendageSlot.RightEar, 0.585f, 0.585f, 0.642f, 0.645f, 4.5f, 8.0f);
+                    return Spec(kind, AppendageSlot.RightEar, 0.415f, 0.585f, 0.358f, 0.645f, 4.5f, 8.0f);
+
+                case AppendageKind.SnowRabbitTail:
+                    if (facing == Rot4.South) return default;
+                    if (facing == Rot4.North) return Spec(kind, AppendageSlot.Tail, 0.498f, 0.422f, 0.498f, 0.345f, 5.0f, 8.5f);
+                    return Spec(kind, AppendageSlot.Tail, 0.468f, 0.400f, 0.404f, 0.395f, 5.0f, 8.5f);
+
+                case AppendageKind.SnowRabbitLongTail:
+                    if (facing == Rot4.South || facing == Rot4.North)
+                        return Spec(kind, AppendageSlot.Tail, 0.498f, 0.378f, 0.660f, 0.175f, 6.8f, 12.2f);
+                    return Spec(kind, AppendageSlot.Tail, 0.452f, 0.385f, 0.240f, 0.355f, 6.8f, 12.2f);
 
                 default:
                     return default;

@@ -33,15 +33,17 @@ namespace RatkinMihoEarTailSway
 
     public readonly record struct AppendageTopologyKey(
         AppendageKind Kind,
+        int CustomRigId,
         int FacingInt,
         int WidthMilli,
         int HeightMilli,
         bool Flipped)
     {
-        public static AppendageTopologyKey Create(AppendageKind kind, Rot4 facing, Vector2 size, bool flipped)
+        public static AppendageTopologyKey Create(AppendageKind kind, int customRigId, Rot4 facing, Vector2 size, bool flipped)
         {
             return new AppendageTopologyKey(
                 kind,
+                customRigId,
                 facing.AsInt,
                 Mathf.RoundToInt(size.x * 1000f),
                 Mathf.RoundToInt(size.y * 1000f),
@@ -166,7 +168,9 @@ namespace RatkinMihoEarTailSway
 
                     float x = (screenU - 0.5f) * size.x;
                     float z = (v - 0.5f) * size.y;
-                    float y = (1f - v) * (screenU * BackLiftBottomRight) + v * BackLiftTop;
+                    float y = screenU <= v
+                        ? v * BackLiftTop
+                        : v * (BackLiftTop - BackLiftBottomRight) + screenU * BackLiftBottomRight;
 
                     var bindPos = new Vector3(x, y, z);
                     BindVertices[idx] = bindPos;
@@ -264,9 +268,14 @@ namespace RatkinMihoEarTailSway
             EarTailRuntimeRegistry.RegisterDynamicMeshMeta(BindTemplateMesh, Size, Flipped);
         }
 
+        public static void ClearCache()
+        {
+            Cache.Clear();
+        }
+
         public static SoftAppendageTopology GetOrCreate(AppendageRigSpec spec, Rot4 facing, Vector2 size, bool flipped)
         {
-            AppendageTopologyKey key = AppendageTopologyKey.Create(spec.Kind, facing, size, flipped);
+            AppendageTopologyKey key = AppendageTopologyKey.Create(spec.Kind, spec.CustomRigId, facing, size, flipped);
             if (!Cache.TryGetValue(key, out SoftAppendageTopology topo))
             {
                 topo = new SoftAppendageTopology(key, spec, facing, size, flipped);

@@ -3,8 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using RimWorld;
 using Verse;
-
 namespace RatkinMihoEarTailSway
 {
     /// <summary>
@@ -23,6 +23,9 @@ namespace RatkinMihoEarTailSway
         private static FieldInfo generalSettingsField;
         private static FieldInfo alienPartGeneratorField;
         private static FieldInfo bodyAddonsField;
+        private static FieldInfo partGenBodyTypesField;
+        private static FieldInfo graphicPathsField;
+        private static FieldInfo gpBodyField;
 
         private static Type bodyAddonNodeType;
         private static Type bodyAddonPropsType;
@@ -40,13 +43,17 @@ namespace RatkinMihoEarTailSway
         private static FieldInfo cbpBodyPartField;
         private static FieldInfo cbpBodyPartLabelField;
 
+        private static Type conditionBodyTypeType;
+        private static FieldInfo cbtBodyTypeField;
+
         private static FieldInfo extPathField;
+        private static FieldInfo extPathsField;
         private static FieldInfo extExtendedGraphicsField;
+        private static FieldInfo extCondConditionsField;
 
         private static Type raceSettingsType;
         private static FieldInfo rsUniversalBodyAddonsField;
         private static PropertyInfo defDbRaceSettingsAllProp;
-
         public static bool IsAvailable
         {
             get
@@ -76,10 +83,15 @@ namespace RatkinMihoEarTailSway
                 alienRaceField = AccessTools.Field(thingDefAlienRaceType, "alienRace");
                 Type alienSettingsType = alienRaceField?.FieldType;
                 generalSettingsField = alienSettingsType != null ? AccessTools.Field(alienSettingsType, "generalSettings") : null;
+                graphicPathsField = alienSettingsType != null ? AccessTools.Field(alienSettingsType, "graphicPaths") : null;
+                Type graphicPathsType = graphicPathsField?.FieldType;
+                gpBodyField = graphicPathsType != null ? AccessTools.Field(graphicPathsType, "body") : null;
+
                 Type genSettingsType = generalSettingsField?.FieldType;
                 alienPartGeneratorField = genSettingsType != null ? AccessTools.Field(genSettingsType, "alienPartGenerator") : null;
                 Type partGenType = alienPartGeneratorField?.FieldType;
                 bodyAddonsField = partGenType != null ? AccessTools.Field(partGenType, "bodyAddons") : null;
+                partGenBodyTypesField = partGenType != null ? AccessTools.Field(partGenType, "bodyTypes") : null;
 
                 bodyAddonNodeType = GenTypes.GetTypeInAnyAssembly("AlienRace.AlienPawnRenderNode_BodyAddon");
                 bodyAddonPropsType = GenTypes.GetTypeInAnyAssembly("AlienRace.AlienPawnRenderNodeProperties_BodyAddon");
@@ -104,11 +116,24 @@ namespace RatkinMihoEarTailSway
                     cbpBodyPartLabelField = AccessTools.Field(conditionBodyPartType, "bodyPartLabel");
                 }
 
+                conditionBodyTypeType = GenTypes.GetTypeInAnyAssembly("AlienRace.ExtendedGraphics.ConditionBodyType");
+                if (conditionBodyTypeType != null)
+                {
+                    cbtBodyTypeField = AccessTools.Field(conditionBodyTypeType, "bodyType");
+                }
+
                 Type absExtType = GenTypes.GetTypeInAnyAssembly("AlienRace.ExtendedGraphics.AbstractExtendedGraphic");
                 if (absExtType != null)
                 {
                     extPathField = AccessTools.Field(absExtType, "path");
+                    extPathsField = AccessTools.Field(absExtType, "paths");
                     extExtendedGraphicsField = AccessTools.Field(absExtType, "extendedGraphics");
+                }
+
+                Type condGraphicType = GenTypes.GetTypeInAnyAssembly("AlienRace.ExtendedGraphics.ExtendedConditionGraphic");
+                if (condGraphicType != null)
+                {
+                    extCondConditionsField = AccessTools.Field(condGraphicType, "conditions");
                 }
 
                 raceSettingsType = GenTypes.GetTypeInAnyAssembly("AlienRace.RaceSettings");
@@ -126,7 +151,6 @@ namespace RatkinMihoEarTailSway
                 harAvailable = false;
             }
         }
-
         public static bool IsBodyAddonNode(PawnRenderNode node)
         {
             EnsureInitialized();
@@ -271,6 +295,171 @@ namespace RatkinMihoEarTailSway
                     yield return (rsDef.modContentPack, addons);
                 }
             }
+        }
+
+        public static List<BodyTypeDef> GetRaceBodyTypes(ThingDef td)
+        {
+            EnsureInitialized();
+            if (!harAvailable || td == null || !thingDefAlienRaceType.IsInstanceOfType(td))
+            {
+                return null;
+            }
+
+            object ar = alienRaceField?.GetValue(td);
+            if (ar == null) return null;
+            object gs = generalSettingsField?.GetValue(ar);
+            if (gs == null) return null;
+            object pg = alienPartGeneratorField?.GetValue(gs);
+            if (pg == null) return null;
+            return partGenBodyTypesField?.GetValue(pg) as List<BodyTypeDef>;
+        }
+
+        public static void CollectRaceBodyGraphicPaths(ThingDef td, BodyTypeDef bodyType, List<string> outCandidates)
+        {
+            outCandidates.Clear();
+            EnsureInitialized();
+            if (!harAvailable || td == null || !thingDefAlienRaceType.IsInstanceOfType(td))
+            {
+                return;
+            }
+
+            object ar = alienRaceField?.GetValue(td);
+            if (ar == null) return;
+            object gp = graphicPathsField?.GetValue(ar);
+            if (gp == null) return;
+            object bodyObj = gpBodyField?.GetValue(gp);
+            if (bodyObj == null) return;
+
+            string btName = bodyType?.defName ?? "Female";
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (bodyObj is string legacyStr)
+            {
+                AddBodyPathCandidates(legacyStr, btName, outCandidates, seen);
+                return;
+            }
+
+            var exactBt = new List<string>();
+            var baseRaw = new List<string>();
+            var fallbackRaw = new List<string>();
+
+            CollectExtendedBodyPaths(bodyObj, bodyType, exactBt, baseRaw, fallbackRaw, isRoot: true, depth: 0);
+
+            for (int i = 0; i < exactBt.Count; i++) AddBodyPathCandidates(exactBt[i], btName, outCandidates, seen);
+            for (int i = 0; i < baseRaw.Count; i++) AddBodyPathCandidates(baseRaw[i], btName, outCandidates, seen);
+            for (int i = 0; i < fallbackRaw.Count; i++) AddBodyPathCandidates(fallbackRaw[i], btName, outCandidates, seen);
+        }
+
+        private static void CollectExtendedBodyPaths(
+            object extObj,
+            BodyTypeDef targetBodyType,
+            List<string> exactBt,
+            List<string> baseRaw,
+            List<string> fallbackRaw,
+            bool isRoot,
+            int depth)
+        {
+            if (extObj == null || depth > 5) return;
+
+            bool matchedTargetBodyType = false;
+            bool mismatchedBodyType = false;
+
+            if (!isRoot)
+            {
+                IList conds = null;
+                if (extCondConditionsField != null && extCondConditionsField.DeclaringType.IsInstanceOfType(extObj))
+                {
+                    conds = extCondConditionsField.GetValue(extObj) as IList;
+                }
+                else
+                {
+                    FieldInfo cf = AccessTools.Field(extObj.GetType(), "conditions");
+                    if (cf != null) conds = cf.GetValue(extObj) as IList;
+                }
+
+                if (conds != null && conditionBodyTypeType != null && cbtBodyTypeField != null)
+                {
+                    for (int i = 0; i < conds.Count; i++)
+                    {
+                        object c = conds[i];
+                        if (c != null && conditionBodyTypeType.IsInstanceOfType(c))
+                        {
+                            BodyTypeDef cbt = cbtBodyTypeField.GetValue(c) as BodyTypeDef;
+                            if (cbt != null)
+                            {
+                                if (cbt == targetBodyType) matchedTargetBodyType = true;
+                                else mismatchedBodyType = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (mismatchedBodyType) return;
+
+            List<string> bucket = isRoot ? baseRaw : (matchedTargetBodyType ? exactBt : fallbackRaw);
+
+            string p = extPathField?.GetValue(extObj) as string;
+            if (!string.IsNullOrEmpty(p) && !string.Equals(p, "void", StringComparison.OrdinalIgnoreCase))
+            {
+                bucket.Add(p);
+            }
+
+            if (extPathsField?.GetValue(extObj) is IList plist)
+            {
+                for (int i = 0; i < plist.Count; i++)
+                {
+                    if (plist[i] is string ps && !string.IsNullOrEmpty(ps) && !string.Equals(ps, "void", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bucket.Add(ps);
+                    }
+                }
+            }
+
+            if (extExtendedGraphicsField?.GetValue(extObj) is IList children)
+            {
+                for (int i = 0; i < children.Count; i++)
+                {
+                    CollectExtendedBodyPaths(children[i], targetBodyType, exactBt, baseRaw, fallbackRaw, isRoot: false, depth: depth + 1);
+                }
+            }
+        }
+
+        private static void AddBodyPathCandidates(string raw, string btName, List<string> outList, HashSet<string> seen)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            raw = raw.Trim();
+
+            void TryAdd(string cand)
+            {
+                if (!string.IsNullOrEmpty(cand) && seen.Add(cand))
+                {
+                    outList.Add(cand);
+                }
+            }
+
+            if (raw.EndsWith("/", StringComparison.Ordinal))
+            {
+                TryAdd(raw + "Naked_" + btName);
+                TryAdd(raw + btName);
+                return;
+            }
+
+            // If raw already looks like ".../Naked_Female" and btName differs, try swapping suffix first, then raw itself
+            int nakedIdx = raw.LastIndexOf("Naked_", StringComparison.OrdinalIgnoreCase);
+            if (nakedIdx >= 0)
+            {
+                string prefix = raw.Substring(0, nakedIdx + 6);
+                string swapped = prefix + btName;
+                if (!string.Equals(swapped, raw, StringComparison.OrdinalIgnoreCase))
+                {
+                    TryAdd(swapped);
+                }
+            }
+
+            TryAdd(raw);
+            TryAdd(raw + "/Naked_" + btName);
+            TryAdd(raw + "_" + btName);
         }
     }
 }

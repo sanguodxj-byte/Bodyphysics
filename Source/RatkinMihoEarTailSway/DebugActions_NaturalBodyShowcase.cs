@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using LudeonTK;
 using RimWorld;
@@ -52,6 +53,12 @@ namespace RatkinMihoEarTailSway
             new("Alien_Ridora", new[] { "Ridora_Colonist", "Ridora_Researcher" }, "Female", "Apparel_BasicShirt"),
             new("Kurin_Race", new[] { "Kurin_Colonist", "Kurin_Citizen", "Kurin_Trader", "Kurin_Slave" }, "Female", "Kurin_OnSkin_Casual_Wear", "Kurin_OnSkin_Traditional_Fancy_Dress", "Kurin_OnSkin_Cute_Dress"),
             new("ReviaRaceAlien", new[] { "ReviaRaceColonist" }, "Female", "Apparel_BasicShirt"),
+            new("Raven_Race", new[] { "Raven_Colonist", "Raven_Player", "Raven_Villager" }, "Female", "Raven_Apparel_CasualA", "Apparel_BasicShirt"),
+            new("HAR_Silkiera", new[] { "HAR_Silkiera_Player", "HAR_Silkiera_NPC", "HAR_Silkiera" }, "Female", "HAR_SK_AT_a", "Apparel_BasicShirt"),
+            new("HAR_Zoichor", new[] { "HAR_Zoichor_Player", "HAR_Zoichor_NPC", "HAR_Zoichor" }, "Female", "HAR_ZC_Tops_a", "Apparel_BasicShirt"),
+            new("HAR_Outerm", new[] { "HAR_Outerm_Player", "HAR_Outerm_NPC", "HAR_Outerm" }, "Female", "HAR_OT_Apparel_T_a", "Apparel_BasicShirt"),
+            new("Alien_Destrier", new[] { "Destrier_Colonist", "Destrier_Knight", "Epona_Destrier" }, "Hulk", "Apparel_BasicShirt"),
+            new("LQY_SnowLeopard_Race", new[] { "LQY_SnowLeopard_Colonist", "LQY_SnowLeopard_Player" }, "LQY_SnowLeopard_BodyType", "Apparel_BasicShirt"),
         };
 
         public static void StageAllActiveRacesPlaza()
@@ -616,6 +623,89 @@ namespace RatkinMihoEarTailSway
                 }
             }
         }
+        public static int SpawnStressCrowd(Map map, int extraCount)
+        {
+            if (map == null || extraCount <= 0)
+            {
+                return 0;
+            }
+
+            var activeSpecs = new List<(ShowcaseRaceSpec spec, ThingDef race, PawnKindDef kind)>();
+            for (int i = 0; i < KnownRaceSpecs.Length; i++)
+            {
+                ShowcaseRaceSpec spec = KnownRaceSpecs[i];
+                ThingDef raceDef = DefDatabase<ThingDef>.GetNamedSilentFail(spec.RaceDefName);
+                if (raceDef == null) continue;
+                PawnKindDef kindDef = null;
+                for (int k = 0; k < spec.CandidateKinds.Length; k++)
+                {
+                    PawnKindDef cand = DefDatabase<PawnKindDef>.GetNamedSilentFail(spec.CandidateKinds[k]);
+                    if (cand != null && cand.race == raceDef)
+                    {
+                        kindDef = cand;
+                        break;
+                    }
+                }
+                if (kindDef != null)
+                {
+                    activeSpecs.Add((spec, raceDef, kindDef));
+                }
+            }
+
+            if (activeSpecs.Count == 0)
+            {
+                return 0;
+            }
+
+            IntVec3 center = map.Center;
+            int cols = 16;
+            int spawned = 0;
+            for (int i = 0; i < extraCount; i++)
+            {
+                var entry = activeSpecs[i % activeSpecs.Count];
+                int row = i / cols;
+                int col = i % cols;
+                int x = Mathf.Clamp(center.x - (cols / 2) + col, 4, map.Size.x - 5);
+                int z = Mathf.Clamp(center.z - 6 + row * 2, 4, map.Size.z - 5);
+                IntVec3 cell = new IntVec3(x, 0, z);
+                if (!cell.Standable(map))
+                {
+                    cell = CellFinder.StandableCellNear(center, map, 14f);
+                }
+
+                try
+                {
+                    var req = new PawnGenerationRequest(
+                        kind: entry.kind,
+                        faction: Faction.OfPlayer,
+                        context: PawnGenerationContext.NonPlayer,
+                        forceGenerateNewPawn: true,
+                        allowDead: false,
+                        allowDowned: false,
+                        canGeneratePawnRelations: false,
+                        fixedGender: Gender.Female,
+                        fixedBiologicalAge: 22f,
+                        fixedChronologicalAge: 22f);
+                    Pawn p = PawnGenerator.GeneratePawn(req);
+                    if (p != null)
+                    {
+                        if (!string.IsNullOrEmpty(entry.spec.ForceBodyType) && p.story != null)
+                        {
+                            BodyTypeDef bt = DefDatabase<BodyTypeDef>.GetNamedSilentFail(entry.spec.ForceBodyType);
+                            if (bt != null) p.story.bodyType = bt;
+                        }
+                        GenSpawn.Spawn(p, cell, map, Rot4.South);
+                        p.Drawer?.renderer?.SetAllGraphicsDirty();
+                        spawned++;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return spawned;
+        }
     }
 
     internal static class PerfBenchProbe
@@ -632,6 +722,10 @@ namespace RatkinMihoEarTailSway
         public static int StaticMeshReuses;
         public static int ClassifyCalls;
         public static int ClassifyCacheHits;
+        public static int FastLayoutHits;
+        public static int FastLayoutMisses;
+        public static int DynMeshCreates;
+        public static int TopoCreates;
 
         private static float startRealtime;
         private static int startFrame;
@@ -654,6 +748,10 @@ namespace RatkinMihoEarTailSway
             StaticMeshReuses = 0;
             ClassifyCalls = 0;
             ClassifyCacheHits = 0;
+            FastLayoutHits = 0;
+            FastLayoutMisses = 0;
+            DynMeshCreates = 0;
+            TopoCreates = 0;
             lastSeenFrame = -1;
             framesWithDraw = 0;
 
@@ -685,7 +783,7 @@ namespace RatkinMihoEarTailSway
             }
         }
 
-        public static void StopAndLog()
+        public static string StopAndLog()
         {
             Collecting = false;
             float wallSec = Math.Max(0.001f, Time.realtimeSinceStartup - startRealtime);
@@ -704,12 +802,1121 @@ namespace RatkinMihoEarTailSway
             double fps = totalFrames / wallSec;
             double tps = ticks / wallSec;
 
-            Log.Message(
-                $"[NaturalBodyPhysics] PERF_REPORT wall={wallSec:F2}s frames={totalFrames} drawFrames={drawFrames} fps={fps:F1} tps={tps:F1} gc0={gc0} " +
+            string report =
+                $"PERF_REPORT wall={wallSec:F2}s frames={totalFrames} drawFrames={drawFrames} fps={fps:F1} tps={tps:F1} gc0={gc0} " +
                 $"modMsTotal={totalModMs:F2} modMsPerFrame={modMsPerFrame:F4} modUsPerCall={modUsPerCall:F2} maxCallUs={maxCallUs:F1} " +
                 $"modAllocKB={DrawPrefixAllocBytes / 1024.0:F2} modAllocBPerFrame={allocBytesPerFrame:F1} modAllocBPerCall={allocBytesPerCall:F1} threadAllocKB={totalThreadAlloc / 1024.0:F1} " +
                 $"calls={PawnDrawCalls} activePasses={ActivePawnPasses} appDeforms={AppendageDeformCalls} chestDeforms={ChestDeformCalls} " +
-                $"gpuUploads={GpuUploadCalls} staticReuses={StaticMeshReuses} classifyCalls={ClassifyCalls} classifyHits={ClassifyCacheHits}");
+                $"gpuUploads={GpuUploadCalls} staticReuses={StaticMeshReuses} classifyCalls={ClassifyCalls} classifyHits={ClassifyCacheHits} " +
+                $"fastHits={FastLayoutHits} fastMiss={FastLayoutMisses} dynCreates={DynMeshCreates} topoCreates={TopoCreates}";
+            Log.Message("[NaturalBodyPhysics] " + report);
+            return report;
+        }
+    }
+
+    /// <summary>
+    /// Opt-in live in-game verification harness triggered ONLY when RimWorld is launched with -bodyphysics-verify.
+    /// Zero overhead or side effects during normal gameplay.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    public sealed class GameComponent_LiveXmlVerify : GameComponent
+    {
+        private static readonly bool EnabledByCli = HasCliFlag("-bodyphysics-verify");
+        private static readonly bool StayOpenByCli = HasCliFlag("-bodyphysics-stayopen");
+        private static readonly bool OpenCalibratorByCli = HasCliFlag("-bodyphysics-open-calibrator");
+        private static readonly bool TestSaByCli = HasCliFlag("-bodyphysics-test-sa");
+        private static readonly bool TestCrossFitByCli = HasCliFlag("-bodyphysics-test-crossfit");
+        private bool calibratorOpened;
+        private int saTestStage;
+        private int cfTestStage;
+        private int cfPostModalFrames;
+        private readonly List<(Pawn pawn, string label, bool expectCrossFit)> cfTestPawns = new();
+        private Pawn saTestHuman;
+        private Pawn saTestKiiro;
+        private Pawn saTestMilira;
+        private const string ReportPath = @"D:\rimmod\Bodyphysics\_calib_tools\_live_verify_report.txt";
+        private const string ShotDir = @"D:\rimmod\Bodyphysics\_calib_tools\_live_screenshots";
+        private const string ShotTriggerPath = @"D:\rimmod\Bodyphysics\_calib_tools\_shot_trigger.txt";
+        private static readonly System.Text.StringBuilder ReportBuf = new();
+        private int phase;
+        private bool finished;
+        private int tickCounter;
+
+        private static void RequestShot(string fileName)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(ShotDir);
+                string fullPath = System.IO.Path.Combine(ShotDir, fileName);
+                try { ScreenCapture.CaptureScreenshot(fullPath); } catch { }
+                System.IO.File.WriteAllText(ShotTriggerPath, fullPath);
+                ReportLine($"SHOT_REQUESTED {fileName}");
+            }
+            catch (Exception ex)
+            {
+                ReportLine($"SHOT_ERROR {fileName}: {ex.Message}");
+            }
+        }
+
+        private static void KeepCrowdWalking(Map map)
+        {
+            IReadOnlyList<Pawn> all = map.mapPawns.AllPawnsSpawned;
+            IntVec3 c = map.Center;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Pawn p = all[i];
+                if (p == null || p.Destroyed || !p.RaceProps.Humanlike || p.jobs == null) continue;
+                if (p.pather == null || !p.pather.Moving)
+                {
+                    int dx = ((i * 7 + GenTicks.TicksGame) % 15) - 7;
+                    int dz = ((i * 11 + GenTicks.TicksGame) % 11) - 5;
+                    IntVec3 dst = new IntVec3(
+                        Mathf.Clamp(c.x + dx, 4, map.Size.x - 5),
+                        0,
+                        Mathf.Clamp(c.z + dz, 4, map.Size.z - 5));
+                    if (dst.Standable(map))
+                    {
+                        p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, dst));
+                    }
+                }
+            }
+        }
+
+        static GameComponent_LiveXmlVerify()
+        {
+            if (EnabledByCli || TestCrossFitByCli)
+            {
+                ReportBuf.Clear();
+                ReportLine($"STARTUP_OK activeMods={ModsConfig.ActiveModsInLoadOrder.Count()} defsLoaded={DefDatabase<BodySoftPhysics.BodyPhysicsPatchDef>.DefCount} crossFitBridge={CrossFitBridge.IsAvailable}");
+                if (EnabledByCli)
+                {
+                    FlushReport();
+                }
+            }
+        }
+
+        private static void ReportLine(string msg)
+        {
+            Log.Message("[BodySoftPhysics] " + msg);
+            ReportBuf.AppendLine(msg);
+        }
+
+        private static void FlushReport()
+        {
+            try
+            {
+                System.IO.File.WriteAllText(ReportPath, ReportBuf.ToString());
+            }
+            catch
+            {
+            }
+        }
+
+        private static bool HasCliFlag(string flag)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public GameComponent_LiveXmlVerify(Game game)
+        {
+        }
+
+        public override void GameComponentUpdate()
+        {
+            if ((!EnabledByCli && !TestCrossFitByCli) || finished)
+            {
+                return;
+            }
+
+            if (TestCrossFitByCli && cfTestStage >= 4)
+            {
+                const string outDir = @"D:\rimmod\UniversalApparelCrossFit\QA\Previews\LiveTest";
+                string repPath = System.IO.Path.Combine(outDir, "live_crossfit_physics_report.txt");
+                cfPostModalFrames++;
+                if (cfTestStage == 4 && cfPostModalFrames >= 12)
+                {
+                    cfTestStage = 5;
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "04_live_mod_settings_ui.png"));
+                    ReportLine("CAPTURED 04_live_mod_settings_ui.png");
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                }
+                else if (cfTestStage == 5 && cfPostModalFrames >= 24)
+                {
+                    finished = true;
+                    int errCount = 0;
+                    foreach (LogMessage msg in Log.Messages.ToList())
+                    {
+                        if (msg.type == LogMessageType.Error)
+                        {
+                            errCount++;
+                            ReportLine("LOG_ERROR: " + msg.text);
+                        }
+                    }
+                    ReportLine($"CROSSFIT_LIVE_COMPLETE runtimeErrors={errCount}");
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                    Environment.Exit(0);
+                }
+                return;
+            }
+
+            if (Find.CurrentMap != null)
+            {
+                if (Find.WindowStack != null)
+                {
+                    Find.WindowStack.TryRemove(typeof(EditWindow_Log), doCloseSound: false);
+                }
+
+                if (Find.TickManager != null && Find.TickManager.Paused)
+                {
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+                }
+            }
+        }
+
+        public override void GameComponentTick()
+        {
+            if (OpenCalibratorByCli && !calibratorOpened)
+            {
+                Map m = Find.CurrentMap;
+                if (m != null)
+                {
+                    tickCounter++;
+                    if (tickCounter >= 15)
+                    {
+                        calibratorOpened = true;
+                        Pawn target = m.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.gender == Gender.Female && p.def != ThingDefOf.Human)
+                            ?? m.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.gender == Gender.Female)
+                            ?? m.mapPawns.FreeColonistsSpawned.FirstOrDefault();
+                        if (target != null && Find.Selector != null)
+                        {
+                            Find.Selector.ClearSelection();
+                            Find.Selector.Select(target, playSound: false, forceDesignatorDeselect: false);
+                        }
+                        if (EarTailSwayMod.Settings != null)
+                        {
+                            Find.WindowStack.Add(new Dialog_BodyPhysicsCalibrator(EarTailSwayMod.Settings));
+                        }
+                    }
+                }
+            }
+
+            if (TestSaByCli && !finished)
+            {
+                RunSaGenitalTestTick();
+                return;
+            }
+
+            if (TestCrossFitByCli && !finished)
+            {
+                RunCrossFitLiveTestTick();
+                return;
+            }
+
+            if (!EnabledByCli || finished)
+            {
+                return;
+            }
+
+            Map map = Find.CurrentMap;
+            if (map == null)
+            {
+                return;
+            }
+
+            tickCounter++;
+            if (phase == 0 && tickCounter >= 10)
+            {
+                phase = 1;
+                RunLiveAuditAndStage(map);
+                if (Find.CameraDriver != null)
+                {
+                    Find.CameraDriver.SetRootPosAndSize(map.Center.ToVector3Shifted(), 15f);
+                }
+                FlushReport();
+                if (StayOpenByCli)
+                {
+                    finished = true;
+                    return;
+                }
+            }
+            else if (phase == 1 && tickCounter >= 30)
+            {
+                phase = 2;
+                RequestShot("01_plaza_overview.png");
+                if (Find.CameraDriver != null)
+                {
+                    Find.CameraDriver.SetRootPosAndSize((map.Center + new IntVec3(-5, 0, 2)).ToVector3Shifted(), 9.5f);
+                }
+            }
+            else if (phase == 2 && tickCounter >= 55)
+            {
+                phase = 3;
+                RequestShot("02_plaza_closeup_left.png");
+                if (Find.CameraDriver != null)
+                {
+                    Find.CameraDriver.SetRootPosAndSize((map.Center + new IntVec3(5, 0, -2)).ToVector3Shifted(), 9.5f);
+                }
+            }
+            else if (phase == 3 && tickCounter >= 80)
+            {
+                phase = 4;
+                RequestShot("03_plaza_closeup_right.png");
+            }
+            else if (phase == 4 && tickCounter >= 95)
+            {
+                phase = 5;
+                int extra = DebugActions_NaturalBodyShowcase.SpawnStressCrowd(map, 120);
+                int humanlikes = 0;
+                IReadOnlyList<Pawn> all = map.mapPawns.AllPawnsSpawned;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (all[i] != null && all[i].RaceProps.Humanlike) humanlikes++;
+                }
+                ReportLine($"STRESS_SPAWNED extra={extra} totalHumanlikes={humanlikes} totalSpawned={map.mapPawns.AllPawnsSpawnedCount}");
+                KeepCrowdWalking(map);
+                if (Find.CameraDriver != null)
+                {
+                    Find.CameraDriver.SetRootPosAndSize(map.Center.ToVector3Shifted(), 18f);
+                }
+                FlushReport();
+            }
+            else if (phase == 5 && tickCounter >= 120)
+            {
+                phase = 6;
+                RequestShot("04_perf_crowd_150.png");
+            }
+            else if (phase == 6 && tickCounter >= 180)
+            {
+                phase = 7;
+                PerfBenchProbe.Start();
+            }
+            else if (phase >= 5 && tickCounter < 760 && (tickCounter % 30 == 0))
+            {
+                KeepCrowdWalking(map);
+            }
+            else if (phase == 7 && tickCounter >= 360)
+            {
+                phase = 8;
+                string perfOn1 = PerfBenchProbe.StopAndLog();
+                ReportLine("STRESS_ON1_" + perfOn1);
+                if (EarTailSwayMod.Settings != null)
+                {
+                    EarTailSwayMod.Settings.enabled = false;
+                }
+                FlushReport();
+            }
+            else if (phase == 8 && tickCounter >= 380)
+            {
+                phase = 9;
+                PerfBenchProbe.Start();
+            }
+            else if (phase == 9 && tickCounter >= 560)
+            {
+                phase = 10;
+                string perfOff = PerfBenchProbe.StopAndLog();
+                ReportLine("STRESS_OFF_" + perfOff);
+                if (EarTailSwayMod.Settings != null)
+                {
+                    EarTailSwayMod.Settings.enabled = true;
+                }
+                FlushReport();
+            }
+            else if (phase == 10 && tickCounter >= 580)
+            {
+                phase = 11;
+                PerfBenchProbe.Start();
+            }
+            else if (phase == 11 && tickCounter >= 760)
+            {
+                finished = true;
+                string perfOn2 = PerfBenchProbe.StopAndLog();
+                ReportLine("STRESS_ON2_" + perfOn2);
+                ReportLine("LIVE_VERIFY_COMPLETE");
+                FlushReport();
+                Root.Shutdown();
+            }
+        }
+
+        private static void RunLiveAuditAndStage(Map map)
+        {
+            int normalPass = 0, normalDisabled = 0, saPass = 0, meshOk = 0, errors = 0;
+
+            try
+            {
+                DebugActions_NaturalBodyShowcase.StageAllActiveRacesPlaza();
+
+                List<ThingDef> allDefs = DefDatabase<ThingDef>.AllDefsListForReading;
+                var allBodyTypes = new[] { BodyTypeDefOf.Female, BodyTypeDefOf.Thin, BodyTypeDefOf.Hulk, BodyTypeDefOf.Fat };
+
+                for (int i = 0; i < allDefs.Count; i++)
+                {
+                    ThingDef td = allDefs[i];
+                    if (td?.race == null || !td.race.Humanlike || td.IsCorpse)
+                    {
+                        continue;
+                    }
+
+                    bool hasNorm = RaceChestCatalog.TryResolveDefaultProfileForDef(td, out RaceChestProfile np);
+                    if (hasNorm)
+                    {
+                        normalPass++;
+                        ChestEnvelopeSpec env = MihoBreastTopology.GetEnvelopeSpec(np.Band);
+                        MihoBreastTopology topo = MihoBreastTopology.GetOrCreate(np.Band, Rot4.South, new Vector2(1.5f, 1.5f), false, Vector2.zero, Vector2.one);
+                        if (topo?.BindTemplateMesh != null && topo.ActiveVertices.Length > 0) meshOk++;
+                        ReportLine($"VERIFY_NORMAL race={td.defName} band={(byte)np.Band} amp={np.AmplitudeScale:F2} zeta={np.DampingZeta:F2} bakedTail={np.HasBakedSideTail} sv=[{env.SouthVBot:F3},{env.SouthVTop:F3}] activeVerts={topo?.ActiveVertices.Length ?? 0}");
+                    }
+                    else
+                    {
+                        normalDisabled++;
+                        ReportLine($"VERIFY_NORMAL_DISABLED race={td.defName}");
+                    }
+                }
+
+                List<Pawn> spawned = new List<Pawn>(map.mapPawns.AllPawnsSpawned);
+                var testedSaKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    Pawn p = spawned[i];
+                    if (p?.def == null || p.story == null || !p.RaceProps.Humanlike) continue;
+                    string key = p.def.defName + "|" + (p.story.bodyType?.defName ?? "");
+                    if (!testedSaKeys.Add(key)) continue;
+
+                    if (RaceChestCatalog.TryResolveProfile(p, out RaceChestProfile pp))
+                    {
+                        ChestEnvelopeSpec penv = MihoBreastTopology.GetEnvelopeSpec(pp.Band);
+                        ReportLine($"VERIFY_PAWN_NORMAL race={p.def.defName} bt={p.story.bodyType?.defName} band={(byte)pp.Band} amp={pp.AmplitudeScale:F2} bakedTail={pp.HasBakedSideTail} sv=[{penv.SouthVBot:F3},{penv.SouthVTop:F3}]");
+                    }
+                    else
+                    {
+                        ReportLine($"VERIFY_PAWN_NORMAL_DISABLED race={p.def.defName} bt={p.story.bodyType?.defName}");
+                    }
+
+                    if (RaceChestCatalog.TryResolveSaProfile(p, saCupSeverity: 4, hasBakedSideTail: false, out RaceChestProfile sp))
+                    {
+                        saPass++;
+                        ChestEnvelopeSpec env = MihoBreastTopology.GetEnvelopeSpec(sp.Band);
+                        MihoBreastTopology topoS = MihoBreastTopology.GetOrCreate(sp.Band, Rot4.South, new Vector2(1.5f, 1.5f), false, Vector2.zero, Vector2.one);
+                        MihoBreastTopology topoE = MihoBreastTopology.GetOrCreate(sp.Band, Rot4.East, new Vector2(1.5f, 1.5f), false, Vector2.zero, Vector2.one);
+                        if (topoS?.BindTemplateMesh != null && topoE?.BindTemplateMesh != null) meshOk++;
+                        ReportLine($"VERIFY_SA0 race={p.def.defName} bt={p.story.bodyType?.defName} band={(byte)sp.Band} amp={sp.AmplitudeScale:F2} bakedTail={sp.HasBakedSideTail} sv=[{env.SouthVBot:F3},{env.SouthVTop:F3}] ev=[{env.SideVBot:F3},{env.SideVTop:F3}]");
+                    }
+
+                    // Order pawn to walk a few cells so real chest + appendage physics run during render ticks
+                    IntVec3 dst = p.Position + new IntVec3(0, 0, -4);
+                    if (dst.InBounds(map) && dst.Standable(map) && p.jobs != null)
+                    {
+                        p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, dst));
+                    }
+                }
+
+                if (Find.CameraDriver != null)
+                {
+                    Find.CameraDriver.SetRootPosAndSize(map.Center.ToVector3Shifted(), 18f);
+                }
+
+                Pawn sampleHuman = spawned.Find(x => x?.def == ThingDefOf.Human && x.story != null);
+                if (sampleHuman != null)
+                {
+                    BodyTypeDef origBt = sampleHuman.story.bodyType;
+                    for (int b = 0; b < allBodyTypes.Length; b++)
+                    {
+                        sampleHuman.story.bodyType = allBodyTypes[b];
+                        if (RaceChestCatalog.TryResolveSaProfile(sampleHuman, saCupSeverity: 4, hasBakedSideTail: false, out RaceChestProfile hsp))
+                        {
+                            saPass++;
+                            ChestEnvelopeSpec env = MihoBreastTopology.GetEnvelopeSpec(hsp.Band);
+                            ReportLine($"VERIFY_SA0_HUMAN bt={allBodyTypes[b].defName} band={(byte)hsp.Band} sv=[{env.SouthVBot:F3},{env.SouthVTop:F3}] ev=[{env.SideVBot:F3},{env.SideVTop:F3}]");
+                        }
+                    }
+                    sampleHuman.story.bodyType = origBt;
+                }
+
+                // Audit every loaded XML BodyPhysicsPatchDef (both Normal and SA0)
+                List<BodySoftPhysics.BodyPhysicsPatchDef> patchDefs = DefDatabase<BodySoftPhysics.BodyPhysicsPatchDef>.AllDefsListForReading;
+                int xmlDefNormal = 0, xmlDefSa0 = 0, xmlDefEnvOk = 0;
+                for (int i = 0; i < patchDefs.Count; i++)
+                {
+                    BodySoftPhysics.BodyPhysicsPatchDef pd = patchDefs[i];
+                    if (pd == null) continue;
+                    if (pd.isSizedApparel) xmlDefSa0++;
+                    else xmlDefNormal++;
+
+                    if (pd.enabled && (pd.chestEnvelope != null || !string.IsNullOrEmpty(pd.presetBand)))
+                    {
+                        if (pd.chestEnvelope != null)
+                        {
+                            ChestEnvelopeSpec envSpec = pd.chestEnvelope.ToSpec(pd.hasBakedSideTail);
+                            if (envSpec.SouthVTop > envSpec.SouthVBot && envSpec.SideVTop > envSpec.SideVBot)
+                            {
+                                xmlDefEnvOk++;
+                            }
+                        }
+                        else
+                        {
+                            xmlDefEnvOk++;
+                        }
+                    }
+                }
+                ReportLine($"XML_DEFS_AUDIT total={patchDefs.Count} normalDefs={xmlDefNormal} sa0Defs={xmlDefSa0} envOk={xmlDefEnvOk}");
+
+                PerfBenchProbe.Start();
+            }
+            catch (Exception ex)
+            {
+                errors++;
+                ReportLine($"LIVE_VERIFY_ERROR: {ex}");
+            }
+
+            ReportLine($"LIVE_VERIFY_SUMMARY spawned={map.mapPawns.AllPawnsSpawnedCount} normalEnabled={normalPass} normalDisabled={normalDisabled} sa0Verified={saPass} meshesOk={meshOk} errors={errors}");
+        }
+
+        private void RunSaGenitalTestTick()
+        {
+            Map map = Find.CurrentMap;
+            if (map == null) return;
+            tickCounter++;
+            string outDir = @"D:\rimmod\Bodyphysics\_calib_tools\_sa_test";
+            string repPath = System.IO.Path.Combine(outDir, "report.txt");
+            try
+            {
+                if (saTestStage == 0 && tickCounter >= 20)
+                {
+                    saTestStage = 1;
+                    System.IO.Directory.CreateDirectory(outDir);
+                    ReportBuf.Clear();
+                    ReportLine($"SA_TEST_START saAvailable={SizedApparelBridge.IsAvailable}");
+
+                    IntVec3 c = map.Center;
+                    saTestHuman = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                        PawnKindDefOf.Colonist, Faction.OfPlayer, PawnGenerationContext.NonPlayer,
+                        fixedGender: Gender.Female, fixedBiologicalAge: 24f, forceGenerateNewPawn: true));
+                    saTestHuman.story.bodyType = BodyTypeDefOf.Female;
+                    saTestHuman.apparel?.DestroyAll();
+                    GenSpawn.Spawn(saTestHuman, c + new IntVec3(-2, 0, 0), map);
+                    saTestHuman.Drawer.renderer.SetAllGraphicsDirty();
+
+                    PawnKindDef kiiroKind = DefDatabase<PawnKindDef>.AllDefsListForReading
+                        .FirstOrDefault(k => k.race != null && string.Equals(k.race.defName, "Kiiro_Race", StringComparison.OrdinalIgnoreCase));
+                    if (kiiroKind != null)
+                    {
+                        saTestKiiro = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                            kiiroKind, Faction.OfPlayer, PawnGenerationContext.NonPlayer,
+                            fixedGender: Gender.Female, fixedBiologicalAge: 24f, forceGenerateNewPawn: true));
+                        saTestKiiro.apparel?.DestroyAll();
+                        GenSpawn.Spawn(saTestKiiro, c + new IntVec3(2, 0, 0), map);
+                        saTestKiiro.Drawer.renderer.SetAllGraphicsDirty();
+                    }
+                    PawnKindDef miliraKind = DefDatabase<PawnKindDef>.AllDefsListForReading
+                        .FirstOrDefault(k => k.race != null && string.Equals(k.race.defName, "Milira_Race", StringComparison.OrdinalIgnoreCase));
+                    if (miliraKind != null)
+                    {
+                        saTestMilira = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                            miliraKind, Faction.OfPlayer, PawnGenerationContext.NonPlayer,
+                            fixedGender: Gender.Female, fixedBiologicalAge: 24f, forceGenerateNewPawn: true));
+                        saTestMilira.story.bodyType = BodyTypeDefOf.Female;
+                        saTestMilira.apparel?.DestroyAll();
+                        GenSpawn.Spawn(saTestMilira, c + new IntVec3(0, 0, 2), map);
+                        saTestMilira.Drawer.renderer.SetAllGraphicsDirty();
+                    }
+                    ReportLine($"SPAWNED human={saTestHuman != null} kiiro={saTestKiiro != null} milira={saTestMilira != null} (miliraKind={miliraKind?.defName})");
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                }
+                else if (saTestStage == 1 && tickCounter >= 60)
+                {
+                    saTestStage = 2;
+                    finished = true;
+                    EarTailSwaySettings settings = EarTailSwayMod.Settings;
+                    bool origChest = settings.enableMihoBreastPhysics;
+                    var drawReqField = HarmonyLib.AccessTools.Field(typeof(PawnRenderTree), "drawRequests");
+
+                    Pawn[] targets = new[] { saTestMilira, saTestHuman };
+                    Rot4[] rots = new[] { Rot4.South, Rot4.East, Rot4.West, Rot4.North };
+                    const int W = 256, H = 256;
+                    RenderTexture rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+                    Texture2D texOff = new Texture2D(W, H, TextureFormat.RGBA32, false);
+                    Texture2D texOn = new Texture2D(W, H, TextureFormat.RGBA32, false);
+                    Texture2D texPair = new Texture2D(W * 2, H, TextureFormat.RGBA32, false);
+
+                    foreach (Pawn p in targets)
+                    {
+                        if (p == null) continue;
+                        string tag = p.def.defName;
+                        if (string.Equals(tag, "Milira_Race", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var saComp = p.AllComps?.FirstOrDefault(c => c.GetType().FullName == "SizedApparel.ApparelRecorderComp");
+                            if (saComp == null)
+                            {
+                                ReportLine($"DIAG[{tag}] ApparelRecorderComp=NULL");
+                            }
+                            else
+                            {
+                                var ct = saComp.GetType();
+                                object skipDraw = HarmonyLib.AccessTools.Field(ct, "skipDraw")?.GetValue(saComp);
+                                object isDrawAge = HarmonyLib.AccessTools.Field(ct, "isDrawAge")?.GetValue(saComp);
+                                object bodyDef = HarmonyLib.AccessTools.Field(ct, "bodyDef")?.GetValue(saComp);
+                                var addons = HarmonyLib.AccessTools.Property(ct, "BodyAddons")?.GetValue(saComp) as System.Collections.IEnumerable;
+                                int addonCnt = 0;
+                                string addonInfo = "";
+                                if (addons != null)
+                                {
+                                    foreach (var a in addons)
+                                    {
+                                        addonCnt++;
+                                        var at = a.GetType();
+                                        string pn = HarmonyLib.AccessTools.Field(at, "bodyPartName")?.GetValue(a)?.ToString();
+                                        object sev = HarmonyLib.AccessTools.Field(at, "currentSeverityInt")?.GetValue(a);
+                                        object cd = HarmonyLib.AccessTools.Field(at, "cachedCanDraw")?.GetValue(a);
+                                        object bone = HarmonyLib.AccessTools.Field(at, "bone")?.GetValue(a);
+                                        addonInfo += $"{pn}(sev={sev},cd={cd},bone={bone != null}) ";
+                                    }
+                                }
+                                string hediffs = string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName));
+                                ReportLine($"DIAG[{tag}] comp=OK bodyType={p.story?.bodyType?.defName} age={p.ageTracker?.AgeBiologicalYearsFloat:F1} skipDraw={skipDraw} isDrawAge={isDrawAge} bodyDef={bodyDef} addons={addonCnt} [{addonInfo}] hediffs=[{hediffs}]");
+                            }
+                        }
+                        foreach (Rot4 rot in rots)
+                        {
+                            // Render OFF
+                            settings.enableMihoBreastPhysics = false;
+                            HarmonyPatch_EarTailRenderTree.ClearNoOpCache();
+                            RenderPawnToTex(p, rot, rt, texOff);
+                            var reqsOff = drawReqField?.GetValue(p.Drawer.renderer.renderTree) as List<PawnGraphicDrawRequest>;
+                            int saNodesOff = 0;
+                            if (reqsOff != null)
+                            {
+                                foreach (var r in reqsOff)
+                                    if (SizedApparelBridge.IsSaBodyPartNode(r.node)) saNodesOff++;
+                            }
+
+                            // Render ON
+                            settings.enableMihoBreastPhysics = true;
+                            HarmonyPatch_EarTailRenderTree.ClearNoOpCache();
+                            RenderPawnToTex(p, rot, rt, texOn);
+                            var reqsOn = drawReqField?.GetValue(p.Drawer.renderer.renderTree) as List<PawnGraphicDrawRequest>;
+
+                            int saNodesOn = 0;
+                            int saOnUnifiedMesh = 0;
+                            bool dumpAll = string.Equals(tag, "Milira_Race", StringComparison.OrdinalIgnoreCase) && (rot == Rot4.South || rot == Rot4.East || rot == Rot4.North);
+                            if (reqsOn != null && (rot == Rot4.South || dumpAll))
+                            {
+                                foreach (var r in reqsOn)
+                                {
+                                    bool isSaPart = SizedApparelBridge.IsSaBodyPartNode(r.node);
+                                    bool isSaBreast = SizedApparelBridge.TryClassifyBreastNode(r.node, out int sev, out bool isAp, out bool isNip);
+                                    if (isSaPart) saNodesOn++;
+                                    string mName = r.mesh?.name ?? "null";
+                                    if (isSaPart && mName.StartsWith("Chest")) saOnUnifiedMesh++;
+                                    if (dumpAll || r.node is PawnRenderNode_Body || isSaPart)
+                                    {
+                                        ReportLine($"  NODE[{tag} {rot}] label={r.node?.Props?.debugLabel} type={r.node?.GetType().Name} isSaPart={isSaPart} isSaBreast={isSaBreast} mesh={mName} m00={r.preDrawnComputedMatrix.m00:F3} m13={r.preDrawnComputedMatrix.m13:F6} m22={r.preDrawnComputedMatrix.m22:F3} tex={r.material?.mainTexture?.name}");
+                                    }
+                                }
+                            }
+                            else if (reqsOn != null)
+                            {
+                                foreach (var r in reqsOn)
+                                {
+                                    if (SizedApparelBridge.IsSaBodyPartNode(r.node))
+                                    {
+                                        saNodesOn++;
+                                        if ((r.mesh?.name ?? "").StartsWith("Chest")) saOnUnifiedMesh++;
+                                    }
+                                }
+                            }
+                            Color32[] pxOff = texOff.GetPixels32();
+                            Color32[] pxOn = texOn.GetPixels32();
+                            int lowerDiffPx = 0;
+                            int maxLowerDiff = 0;
+                            int chestDiffPx = 0;
+                            for (int y = 0; y < H; y++)
+                            {
+                                for (int x = 0; x < W; x++)
+                                {
+                                    Color32 a = pxOff[y * W + x];
+                                    Color32 b = pxOn[y * W + x];
+                                    int d = Math.Max(Math.Max(Math.Abs(a.r - b.r), Math.Abs(a.g - b.g)), Math.Abs(a.b - b.b));
+                                    if (x >= W * 30 / 100 && x <= W * 70 / 100)
+                                    {
+                                        // Lower body / genital band (bottom 15%..42% of portrait)
+                                        if (y >= H * 15 / 100 && y <= H * 42 / 100 && d > 8)
+                                        {
+                                            lowerDiffPx++;
+                                            if (d > maxLowerDiff) maxLowerDiff = d;
+                                        }
+                                        // Chest band (43%..64%)
+                                        if (y >= H * 43 / 100 && y <= H * 64 / 100 && d > 8)
+                                        {
+                                            chestDiffPx++;
+                                        }
+                                    }
+                                    texPair.SetPixel(x, y, a);
+                                    texPair.SetPixel(W + x, y, b);
+                                }
+                            }
+                            texPair.Apply(false, false);
+                            System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, $"{tag}_{rot}_OFF_vs_ON.png"), texPair.EncodeToPNG());
+                            ReportLine($"CHECK[{tag} {rot}] saNodesOff={saNodesOff} saNodesOn={saNodesOn} saOnUnifiedMesh={saOnUnifiedMesh} lowerDiffPx={lowerDiffPx} maxLowerDiff={maxLowerDiff} chestDiffPx={chestDiffPx}");
+                        }
+                    }
+
+                    UnityEngine.Object.Destroy(rt);
+                    UnityEngine.Object.Destroy(texOff);
+                    UnityEngine.Object.Destroy(texOn);
+                    UnityEngine.Object.Destroy(texPair);
+                    settings.enableMihoBreastPhysics = origChest;
+                    ReportLine("SA_TEST_DONE");
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                    Root.Shutdown();
+                }
+            }
+            catch (Exception ex)
+            {
+                finished = true;
+                ReportLine($"SA_TEST_ERROR: {ex}");
+                System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                Root.Shutdown();
+            }
+        }
+
+        private void RunCrossFitLiveTestTick()
+        {
+            Map map = Find.CurrentMap;
+            if (map == null) return;
+            tickCounter++;
+            const string outDir = @"D:\rimmod\UniversalApparelCrossFit\QA\Previews\LiveTest";
+            string repPath = System.IO.Path.Combine(outDir, "live_crossfit_physics_report.txt");
+
+            try
+            {
+                if (cfTestStage == 0 && tickCounter >= 20)
+                {
+                    cfTestStage = 1;
+                    System.IO.Directory.CreateDirectory(outDir);
+                    ReportBuf.Clear();
+                    ReportLine($"CROSSFIT_LIVE_START bridgeAvailable={CrossFitBridge.IsAvailable} activeMods={string.Join(",", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId))}");
+
+                    IntVec3 center = map.Center;
+                    DebugActions_NaturalBodyShowcase.StageAllActiveRacesPlaza();
+
+                    // Clear plaza center strip for our 5 dedicated cross-fit test subjects
+                    foreach (Pawn existing in new List<Pawn>(map.mapPawns.AllPawnsSpawned))
+                    {
+                        if (existing != null && !existing.Destroyed && existing.Position.InHorDistOf(center, 8f))
+                        {
+                            IntVec3 side = new IntVec3(Mathf.Clamp(center.x + 12, 4, map.Size.x - 5), 0, existing.Position.z);
+                            if (side.Standable(map))
+                            {
+                                existing.Position = side;
+                                existing.Notify_Teleported();
+                            }
+                        }
+                    }
+
+                    cfTestPawns.Clear();
+
+                    Pawn SpawnAndEquip(string raceDefName, BodyTypeDef forceBt, IntVec3 pos, string tagLabel, bool expectCf, params string[] apparelCandidates)
+                    {
+                        ThingDef raceDef = DefDatabase<ThingDef>.GetNamedSilentFail(raceDefName);
+                        if (raceDef == null)
+                        {
+                            ReportLine($"SKIP_RACE_NOT_LOADED {raceDefName}");
+                            return null;
+                        }
+                        PawnKindDef kind = raceDef == ThingDefOf.Human
+                            ? PawnKindDefOf.Colonist
+                            : DefDatabase<PawnKindDef>.AllDefsListForReading.FirstOrDefault(k => k.race == raceDef && k.RaceProps.Humanlike);
+                        if (kind == null)
+                        {
+                            ReportLine($"SKIP_KIND_NOT_FOUND {raceDefName}");
+                            return null;
+                        }
+
+                        Pawn p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                            kind, Faction.OfPlayer, PawnGenerationContext.NonPlayer,
+                            fixedGender: Gender.Female, fixedBiologicalAge: 23f, forceGenerateNewPawn: true));
+                        if (forceBt != null && p.story != null)
+                        {
+                            p.story.bodyType = forceBt;
+                        }
+                        p.apparel?.DestroyAll();
+                        p.equipment?.DestroyAllEquipment();
+
+                        ThingDef chosenApparel = null;
+                        foreach (string cand in apparelCandidates)
+                        {
+                            ThingDef td = DefDatabase<ThingDef>.GetNamedSilentFail(cand);
+                            if (td != null && td.IsApparel)
+                            {
+                                chosenApparel = td;
+                                break;
+                            }
+                        }
+
+                        string wornName = "NONE";
+                        if (chosenApparel != null && p.apparel != null)
+                        {
+                            ThingDef stuff = chosenApparel.MadeFromStuff ? (ThingDefOf.Cloth ?? GenStuff.DefaultStuffFor(chosenApparel)) : null;
+                            Apparel ap = (Apparel)ThingMaker.MakeThing(chosenApparel, stuff);
+                            if (chosenApparel.MadeFromStuff)
+                            {
+                                ap.SetColor(new Color(0.86f, 0.28f, 0.36f), reportFailure: false);
+                            }
+                            bool canWear = ApparelUtility.HasPartsToWear(p, chosenApparel);
+                            p.apparel.Wear(ap, dropReplacedApparel: true, locked: false);
+                            wornName = p.apparel.WornApparel.Contains(ap) ? chosenApparel.defName : $"FAILED_WEAR({chosenApparel.defName},parts={canWear})";
+                        }
+
+                        GenSpawn.Spawn(p, pos, map, Rot4.South);
+                        if (p.drafter == null) p.drafter = new Pawn_DraftController(p);
+                        p.drafter.Drafted = true;
+                        p.Drawer?.renderer?.SetAllGraphicsDirty();
+                        PortraitsCache.SetDirty(p);
+
+                        ReportLine($"SUBJECT[{tagLabel}] race={raceDefName} bt={p.story?.bodyType?.defName} worn={wornName} expectCrossFit={expectCf}");
+                        cfTestPawns.Add((p, tagLabel, expectCf));
+                        return p;
+                    }
+
+                    // 1. Mugirl wearing Vanilla Human Shirt (Human -> Mugirl CrossFit + MugirlFull ChestPhysics)
+                    SpawnAndEquip("Mugirl", BodyTypeDefOf.Female, center + new IntVec3(-6, 0, 0),
+                        "Mugirl_Wear_HumanShirt", expectCf: true, "Apparel_CollarShirt", "Apparel_BasicShirt");
+
+                    // 2. Mugirl wearing Vanilla Human Parka/Duster (Human -> Mugirl Outer Shell CrossFit + MugirlFull ChestPhysics)
+                    SpawnAndEquip("Mugirl", BodyTypeDefOf.Female, center + new IntVec3(-3, 0, 0),
+                        "Mugirl_Wear_HumanJacket", expectCf: true, "Apparel_Jacket", "Apparel_Parka", "Apparel_Duster");
+
+                    // 3. Nivarian wearing Mugirl HAR Outfit (HAR Mugirl -> HAR Nivarian CrossFit + NivarianHigh ChestPhysics)
+                    SpawnAndEquip("NivarianRace_Pawn", BodyTypeDefOf.Female, center + new IntVec3(0, 0, 0),
+                        "Nivarian_Wear_MugirlUniform", expectCf: true, "Mugirl_Uniform", "Mugirl_OL", "Mugirl_Cheongsam", "Apparel_BasicShirt");
+
+                    // 4. Mugirl wearing Nivarian HAR Outfit (HAR Nivarian -> HAR Mugirl CrossFit + MugirlFull ChestPhysics)
+                    SpawnAndEquip("Mugirl", BodyTypeDefOf.Female, center + new IntVec3(2, 0, 0),
+                        "Mugirl_Wear_NivarianOutfit", expectCf: true, "Apparel_NivarianMaidOutfit", "Apparel_NivarianDailyCoat", "Apparel_NivarianFloralDress", "Apparel_Parka");
+
+                    // 5. Human Female wearing Mugirl Uniform (HAR -> Human Intentional Passthrough Control: 0 CrossFit deformation)
+                    SpawnAndEquip("Human", BodyTypeDefOf.Female, center + new IntVec3(5, 0, 0),
+                        "Human_Passthrough_MugirlUniform", expectCf: false, "Mugirl_Uniform", "Mugirl_OL");
+
+                    // 6. Mugirl wearing Native Mugirl Outfit (Self-Wear Control: 0 CrossFit deformation + Native MugirlFull ChestPhysics)
+                    SpawnAndEquip("Mugirl", BodyTypeDefOf.Female, center + new IntVec3(8, 0, 0),
+                        "Mugirl_Native_SelfWear", expectCf: false, "Mugirl_Uniform", "Mugirl_OL", "Mugirl_Cheongsam");
+
+                    if (Find.CameraDriver != null)
+                    {
+                        Find.CameraDriver.SetRootPosAndSize(center.ToVector3Shifted(), 7.5f);
+                    }
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                }
+                else if (cfTestStage == 1 && tickCounter >= 45)
+                {
+                    cfTestStage = 2;
+                    // Order all test subjects to walk South 4 cells so real locomotion drives live map chest & tail sway
+                    for (int i = 0; i < cfTestPawns.Count; i++)
+                    {
+                        Pawn p = cfTestPawns[i].pawn;
+                        if (p == null || p.Destroyed) continue;
+                        p.drafter.Drafted = false;
+                        IntVec3 dst = p.Position + new IntVec3((i % 2 == 0) ? 1 : -1, 0, -4);
+                        if (dst.InBounds(map) && dst.Standable(map))
+                        {
+                            p.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, dst));
+                        }
+                    }
+                    if (Find.CameraDriver != null)
+                    {
+                        Find.CameraDriver.SetRootPosAndSize((map.Center + new IntVec3(0, 0, -2)).ToVector3Shifted(), 6.8f);
+                    }
+                }
+                else if (cfTestStage == 2 && tickCounter >= 68)
+                {
+                    cfTestStage = 3;
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "01_live_map_crossfit_walking.png"));
+                    ReportLine("CAPTURED 01_live_map_crossfit_walking.png");
+                }
+                else if (cfTestStage == 3 && tickCounter >= 92)
+                {
+                    cfTestStage = 4;
+                    var drawReqField = HarmonyLib.AccessTools.Field(typeof(PawnRenderTree), "drawRequests");
+                    EarTailSwaySettings settings = EarTailSwayMod.Settings;
+                    bool origChest = settings.enableMihoBreastPhysics;
+                    float origTrans = settings.mihoApparelTransmission;
+                    settings.mihoApparelTransmission = 1.0f;
+
+                    const int Cell = 256;
+                    Rot4[] rots = new[] { Rot4.South, Rot4.East, Rot4.West, Rot4.North };
+                    RenderTexture rt = new RenderTexture(Cell, Cell, 24, RenderTextureFormat.ARGB32);
+                    Texture2D cellTex = new Texture2D(Cell, Cell, TextureFormat.RGBA32, false);
+                    Texture2D restTex = new Texture2D(Cell, Cell, TextureFormat.RGBA32, false);
+                    Texture2D peakTex = new Texture2D(Cell, Cell, TextureFormat.RGBA32, false);
+                    Texture2D restoredTex = new Texture2D(Cell, Cell, TextureFormat.RGBA32, false);
+
+                    int rowCount = Math.Max(1, cfTestPawns.Count);
+                    Texture2D sheet4Dir = new Texture2D(Cell * 4, Cell * rowCount, TextureFormat.RGBA32, false);
+                    Texture2D motionSheet = new Texture2D(Cell * 3, Cell * rowCount, TextureFormat.RGBA32, false);
+
+                    for (int idx = 0; idx < cfTestPawns.Count; idx++)
+                    {
+                        var (p, label, expectCf) = cfTestPawns[idx];
+                        if (p == null || p.Destroyed) continue;
+
+                        int yBase = (rowCount - 1 - idx) * Cell;
+
+                        // 1. 4-direction sheet with both CrossFit + Bodyphysics active
+                        settings.enableMihoBreastPhysics = true;
+                        for (int r = 0; r < 4; r++)
+                        {
+                            Rot4 rot = rots[r];
+                            PawnEarTailRuntime rRt = EarTailRuntimeRegistry.GetOrCreate(p, Time.frameCount);
+                            rRt.ForceChestPoseForCurrentFrame(default);
+                            RenderCrossFitPawnToTex(p, rot, rt, cellTex, animate: false);
+                            sheet4Dir.SetPixels32(r * Cell, yBase, Cell, Cell, cellTex.GetPixels32());
+
+                            var reqs = drawReqField?.GetValue(p.Drawer.renderer.renderTree) as List<PawnGraphicDrawRequest>;
+                            PawnEarTailRuntime.FacingLayoutCache fl = rRt.FacingLayouts[(rot.AsInt & 3) | 4];
+                            if (reqs != null)
+                            {
+                                for (int qi = 0; qi < reqs.Count; qi++)
+                                {
+                                    var req = reqs[qi];
+                                    if (req.node is PawnRenderNode_Apparel || req.node is PawnRenderNode_Body)
+                                    {
+                                        string mn = req.mesh?.name ?? "null";
+                                        int cfId = PawnEarTailRuntime.ResolveRequestCrossFitId(req.mesh);
+                                        string ringBind = "none";
+                                        int activeVerts = 0;
+                                        if (fl != null && fl.Valid && qi < fl.SlotCount && fl.Slots[qi].ChestRing != null)
+                                        {
+                                            ringBind = fl.Slots[qi].ChestRing.Topology.BindTemplateMesh?.name ?? "null";
+                                            activeVerts = fl.Slots[qi].ChestRing.Topology.ActiveVertices.Length;
+                                            if (cfId == 0) cfId = fl.Slots[qi].CrossFitMeshId;
+                                        }
+                                        ReportLine($"  MESH_REST[{label} {rot.ToStringHuman()}] node={req.node.GetType().Name} postDrawMesh={mn} ringBind={ringBind} activeVerts={activeVerts} cfId={cfId}");
+                                    }
+                                }
+                            }
+                        }
+
+                        // 2. Active bounce test on East (profile chest silhouette makes jiggle & sync crystal clear!)
+                        Rot4 motionRot = Rot4.East;
+                        PawnEarTailRuntime simRt = EarTailRuntimeRegistry.GetOrCreate(p, Time.frameCount);
+                        simRt.ForceChestPoseForCurrentFrame(default);
+                        RenderCrossFitPawnToTex(p, motionRot, rt, restTex, animate: false);
+
+                        int bestChestDiff = -1;
+                        string peakApparelMeshName = "none";
+                        Vector2 peakTipUv = Vector2.zero;
+                        Color32[] restPx = restTex.GetPixels32();
+                        Color32[] bestPeakPx = restTex.GetPixels32();
+
+                        if (RaceChestCatalog.TryResolveProfile(p, out RaceChestProfile cp))
+                        {
+                            ResolvedPawnPhysicsMultipliers mults = settings.ResolveMultipliersForPawn(p);
+                            Matrix4x4 bm = Matrix4x4.TRS(p.DrawPos, Quaternion.identity, Vector3.one);
+                            // Integrate viscoelastic spring to peak upward/forward bounce before rendering
+                            for (int step = 0; step < 12; step++)
+                            {
+                                float ph = step * 0.35f;
+                                Vector3 gPos = p.DrawPos + new Vector3(step * 0.045f, 0f, Mathf.Sin(ph) * 0.16f);
+                                Vector2 animOff = new Vector2(Mathf.Sin(ph) * 0.05f, Mathf.Sin(ph * 1.8f) * 0.09f);
+                                simRt.ChestSolver.StepOnMainThread(p, in cp, gPos, bm, motionRot, 0.016f, settings, in mults, animOff, Mathf.Sin(ph) * 9f, 1f - Mathf.Sin(ph) * 0.06f);
+                            }
+
+                            MihoBreastPose peakPose = simRt.ChestSolver.CurrentPose;
+                            simRt.ForceChestPoseForCurrentFrame(in peakPose);
+                            RenderCrossFitPawnToTex(p, motionRot, rt, peakTex, animate: false);
+                            bestPeakPx = peakTex.GetPixels32();
+                            bestChestDiff = CountPixelDiff(restPx, bestPeakPx, Cell, Cell, 8);
+                            peakTipUv = simRt.ChestSolver.CurrentPose.RightTipUV;
+
+                            PawnEarTailRuntime.FacingLayoutCache flEast = simRt.FacingLayouts[(motionRot.AsInt & 3) | 4];
+                            if (flEast != null && flEast.Valid)
+                            {
+                                for (int qi = 0; qi < flEast.SlotCount; qi++)
+                                {
+                                    if (flEast.Slots[qi].Node is PawnRenderNode_Apparel && flEast.Slots[qi].ChestRing != null)
+                                    {
+                                        var cr = flEast.Slots[qi].ChestRing;
+                                        peakApparelMeshName = cr.Slots[cr.ActiveSlot]?.name ?? "null";
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. Test disabling Bodyphysics -> verify lossless restore back to HACF_Quad_*!
+                        settings.enableMihoBreastPhysics = false;
+                        HarmonyPatch_EarTailRenderTree.ClearNoOpCache();
+                        RenderCrossFitPawnToTex(p, motionRot, rt, restoredTex, animate: false);
+                        string restoredApparelMeshName = "none";
+                        var reqsOff = drawReqField?.GetValue(p.Drawer.renderer.renderTree) as List<PawnGraphicDrawRequest>;
+                        if (reqsOff != null)
+                        {
+                            foreach (var rq in reqsOff)
+                            {
+                                if (rq.node is PawnRenderNode_Apparel)
+                                {
+                                    restoredApparelMeshName = rq.mesh?.name ?? "null";
+                                }
+                            }
+                        }
+                        int restoreDriftPx = CountPixelDiff(restPx, restoredTex.GetPixels32(), Cell, Cell, 12);
+                        settings.enableMihoBreastPhysics = true;
+                        HarmonyPatch_EarTailRenderTree.ClearNoOpCache();
+
+                        ReportLine($"MOTION_AND_RESTORE[{label}] peakDiffPx={bestChestDiff} peakTipUV=({peakTipUv.x:F5},{peakTipUv.y:F5}) peakMesh={peakApparelMeshName} restoredMesh={restoredApparelMeshName} restoreDriftPx={restoreDriftPx}");
+
+                        // Compose motion row: [Col 0: Rest | Col 1: Peak Bounce | Col 2: Amplified Diff Overlay]
+                        Color32[] diffVis = new Color32[Cell * Cell];
+                        for (int k = 0; k < restPx.Length; k++)
+                        {
+                            Color32 a = restPx[k];
+                            Color32 b = bestPeakPx[k];
+                            int dr = Math.Abs(a.r - b.r);
+                            int dg = Math.Abs(a.g - b.g);
+                            int db = Math.Abs(a.b - b.b);
+                            int dm = Math.Max(dr, Math.Max(dg, db));
+                            if (dm > 8)
+                            {
+                                byte boost = (byte)Math.Min(255, 90 + dm * 4);
+                                diffVis[k] = new Color32(boost, (byte)(boost * 3 / 4), 30, 255);
+                            }
+                            else
+                            {
+                                diffVis[k] = new Color32((byte)(a.r / 3), (byte)(a.g / 3), (byte)(a.b / 3), 255);
+                            }
+                        }
+                        motionSheet.SetPixels32(0, yBase, Cell, Cell, restPx);
+                        motionSheet.SetPixels32(Cell, yBase, Cell, Cell, bestPeakPx);
+                        motionSheet.SetPixels32(Cell * 2, yBase, Cell, Cell, diffVis);
+                    }
+
+                    sheet4Dir.Apply(false, false);
+                    motionSheet.Apply(false, false);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, "02_crossfit_4dir_sheet.png"), sheet4Dir.EncodeToPNG());
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, "03_crossfit_physics_motion_diff.png"), motionSheet.EncodeToPNG());
+
+                    UnityEngine.Object.Destroy(rt);
+                    UnityEngine.Object.Destroy(cellTex);
+                    UnityEngine.Object.Destroy(restTex);
+                    UnityEngine.Object.Destroy(peakTex);
+                    UnityEngine.Object.Destroy(restoredTex);
+                    UnityEngine.Object.Destroy(sheet4Dir);
+                    UnityEngine.Object.Destroy(motionSheet);
+
+                    settings.enableMihoBreastPhysics = origChest;
+                    settings.mihoApparelTransmission = origTrans;
+
+                    int errCount = 0;
+                    LogMessage[] logSnapshot = Log.Messages.ToArray();
+                    for (int li = 0; li < logSnapshot.Length; li++)
+                    {
+                        LogMessage msg = logSnapshot[li];
+                        if (msg != null && msg.type == LogMessageType.Error)
+                        {
+                            errCount++;
+                            ReportLine("LOG_ERROR: " + msg.text);
+                        }
+                    }
+                    ReportLine($"RUNTIME_ERROR_AUDIT count={errCount}");
+
+                    // Open UniversalApparelCrossFit Mod Settings window briefly for live UI screenshot!
+                    if (Find.WindowStack != null)
+                    {
+                        Find.WindowStack.TryRemove(typeof(EditWindow_Log), doCloseSound: false);
+                    }
+                    Mod crossFitMod = LoadedModManager.ModHandles?.FirstOrDefault(m => (m.GetType().FullName == "ApparelFitBabel.CrossFitMod" || m.GetType().FullName == "UniversalApparelCrossFit.CrossFitMod"));
+                    if (crossFitMod != null && Find.WindowStack != null)
+                    {
+                        var dialogModSettings = new Dialog_ModSettings(crossFitMod);
+                        Find.WindowStack.Add(dialogModSettings);
+                    }
+                    cfPostModalFrames = 0;
+                    System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                }
+            }
+            catch (Exception ex)
+            {
+                finished = true;
+                ReportLine($"CROSSFIT_LIVE_ERROR: {ex}");
+                System.IO.File.WriteAllText(repPath, ReportBuf.ToString());
+                Root.Shutdown();
+            }
+        }
+
+        private static void RenderCrossFitPawnToTex(Pawn p, Rot4 rot, RenderTexture rt, Texture2D dst, bool animate)
+        {
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.Clear(true, true, new Color(0.14f, 0.16f, 0.19f, 1f));
+            RenderTexture.active = prev;
+
+            Dialog_BodyPhysicsCalibrator.ActiveLivePreviewPawn = p;
+            Dialog_BodyPhysicsCalibrator.ActiveLivePreviewAnimate = animate;
+            try
+            {
+                Find.PawnCacheRenderer.RenderPawn(p, rt, Vector3.zero, 1.15f, 0f, rot, renderHead: true, renderHeadgear: true, renderClothes: true, portrait: true);
+            }
+            finally
+            {
+                Dialog_BodyPhysicsCalibrator.ActiveLivePreviewPawn = null;
+                Dialog_BodyPhysicsCalibrator.ActiveLivePreviewAnimate = false;
+            }
+
+            prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            dst.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            dst.Apply(false, false);
+            RenderTexture.active = prev;
+        }
+
+        private static int CountPixelDiff(Color32[] a, Color32[] b, int w, int h, int threshold)
+        {
+            int count = 0;
+            int n = Math.Min(a.Length, b.Length);
+            for (int i = 0; i < n; i++)
+            {
+                int dr = Math.Abs(a[i].r - b[i].r);
+                int dg = Math.Abs(a[i].g - b[i].g);
+                int db = Math.Abs(a[i].b - b[i].b);
+                if (dr > threshold || dg > threshold || db > threshold)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private static void RenderPawnToTex(Pawn p, Rot4 rot, RenderTexture rt, Texture2D dst)
+        {
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.Clear(true, true, new Color(0.12f, 0.14f, 0.16f, 1f));
+            RenderTexture.active = prev;
+
+            Dialog_BodyPhysicsCalibrator.ActiveLivePreviewPawn = p;
+            Dialog_BodyPhysicsCalibrator.ActiveLivePreviewAnimate = EarTailSwayMod.Settings.enableMihoBreastPhysics;
+            try
+            {
+                Find.PawnCacheRenderer.RenderPawn(p, rt, Vector3.zero, 1.35f, 0f, rot, renderHead: true, renderHeadgear: false, renderClothes: false, portrait: true);
+            }
+            finally
+            {
+                Dialog_BodyPhysicsCalibrator.ActiveLivePreviewPawn = null;
+                Dialog_BodyPhysicsCalibrator.ActiveLivePreviewAnimate = false;
+            }
+
+            prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            dst.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            dst.Apply(false, false);
+            RenderTexture.active = prev;
         }
     }
 }

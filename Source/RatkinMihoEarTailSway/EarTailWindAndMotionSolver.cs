@@ -22,7 +22,7 @@ namespace RatkinMihoEarTailSway
             Mathf.Abs(MirroredMidRad) < 7e-4f &&
             Mathf.Abs(MirroredTipRad) < 7e-4f;
 
-        public bool MatchesWithin(in AppendageAngleState other, float eps = 9e-4f)
+        public bool MatchesWithin(in AppendageAngleState other, float eps = 2.5e-3f)
         {
             return Mathf.Abs(RootRad - other.RootRad) <= eps
                 && Mathf.Abs(MidRad - other.MidRad) <= eps
@@ -107,6 +107,10 @@ namespace RatkinMihoEarTailSway
         private Vector3 smoothedVel;
         private float prevBodyBobZ;
         private float smoothedBobVel;
+        private float prevAnimOffsetX;
+        private float smoothedAnimVelX;
+        private float prevBodyAngleDeg;
+        private float smoothedBodyAngVel;
         private Rot4 prevFacing = Rot4.Invalid;
         private int prevStanceHash;
 
@@ -143,15 +147,20 @@ namespace RatkinMihoEarTailSway
             float bodyWorldAngleDeg,
             Rot4 facing,
             float rawDeltaTime,
-            EarTailSwaySettings settings)
+            EarTailSwaySettings settings,
+            float animOffsetX = 0f)
         {
             if (!initialized)
             {
                 initialized = true;
                 prevGroundPos = groundWorldPos;
                 prevBodyBobZ = realBodyBobZ;
+                prevAnimOffsetX = animOffsetX;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
                 smoothedVel = Vector3.zero;
                 smoothedBobVel = 0f;
+                smoothedAnimVelX = 0f;
+                smoothedBodyAngVel = 0f;
                 prevFacing = facing;
                 uint hash = (uint)(pawn.thingIDNumber * 2654435761u);
                 float seed01 = (hash & 0xFFFF) / 65535f;
@@ -174,6 +183,8 @@ namespace RatkinMihoEarTailSway
             {
                 prevGroundPos = groundWorldPos;
                 prevBodyBobZ = realBodyBobZ;
+                prevAnimOffsetX = animOffsetX;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
                 prevFacing = facing;
                 return;
             }
@@ -189,7 +200,11 @@ namespace RatkinMihoEarTailSway
             {
                 smoothedVel = Vector3.zero;
                 smoothedBobVel = 0f;
+                smoothedAnimVelX = 0f;
+                smoothedBodyAngVel = 0f;
                 prevBodyBobZ = realBodyBobZ;
+                prevAnimOffsetX = animOffsetX;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
                 prevFacing = facing;
                 return;
             }
@@ -212,11 +227,23 @@ namespace RatkinMihoEarTailSway
             }
             Vector3 worldAccel = (smoothedVel - prevSmoothed) / Mathf.Max(0.001f, simDt);
 
-            // Real rendered torso step-bob velocity (counter-inertia makes the tail float naturally as the body steps!)
+            // Real rendered torso step-bob & external animation motion (works both while walking AND during in-place animations such as LaborMotion!)
             float rawBobDelta = Mathf.Clamp(realBodyBobZ - prevBodyBobZ, -0.06f, 0.06f);
             prevBodyBobZ = realBodyBobZ;
-            float instBobVel = patherMoving ? (rawBobDelta / Mathf.Max(0.002f, simDt)) : 0f;
+            float instBobVel = (patherMoving || Mathf.Abs(rawBobDelta) > 0.0005f)
+                ? (rawBobDelta / Mathf.Max(0.002f, simDt))
+                : 0f;
             smoothedBobVel = Mathf.Lerp(smoothedBobVel, instBobVel, exp16);
+
+            float rawAnimXDelta = Mathf.Clamp(animOffsetX - prevAnimOffsetX, -0.08f, 0.08f);
+            prevAnimOffsetX = animOffsetX;
+            float instAnimVelX = Mathf.Abs(rawAnimXDelta) > 0.0005f ? (rawAnimXDelta / Mathf.Max(0.002f, simDt)) : 0f;
+            smoothedAnimVelX = Mathf.Lerp(smoothedAnimVelX, instAnimVelX, exp16);
+
+            float rawAngDelta = Mathf.DeltaAngle(prevBodyAngleDeg, bodyWorldAngleDeg);
+            prevBodyAngleDeg = bodyWorldAngleDeg;
+            float instAngVel = Mathf.Clamp(rawAngDelta / Mathf.Max(0.002f, simDt), -360f, 360f);
+            smoothedBodyAngVel = Mathf.Lerp(smoothedBodyAngVel, instAngVel, exp16);
 
             // Cornering centrifugal whip when changing walking direction smoothly (cross product in XZ plane)
             Vector2 centrifugalWorld = Vector2.zero;
@@ -306,6 +333,21 @@ namespace RatkinMihoEarTailSway
             }
 
             Vector2 inertialWorld = new Vector2(-worldAccel.x, -worldAccel.z) * (0.068f * moveScale);
+
+            // External body-matrix animation inertia (in-place work/combat/dodge/dance/recoil poses from LaborMotion etc.)
+            if (moveScale > 0.001f)
+            {
+                float animLagX = Mathf.Abs(smoothedAnimVelX) > 0.04f ? -smoothedAnimVelX * 0.72f : 0f;
+                float animLagZ = (!patherMoving && Mathf.Abs(smoothedBobVel) > 0.04f) ? -smoothedBobVel * 0.85f : 0f;
+                float angLagX = Mathf.Abs(smoothedBodyAngVel) > 12f
+                    ? -Mathf.Sign(smoothedBodyAngVel) * (Mathf.Abs(smoothedBodyAngVel) - 12f) * 0.011f
+                    : 0f;
+                if (animLagX != 0f || animLagZ != 0f || angLagX != 0f)
+                {
+                    inertialWorld += new Vector2(animLagX + angLagX, animLagZ) * moveScale;
+                }
+            }
+
             if (inertialWorld.magnitude > 1.85f)
             {
                 inertialWorld = inertialWorld.normalized * 1.85f;

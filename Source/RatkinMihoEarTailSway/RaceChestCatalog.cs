@@ -5,39 +5,14 @@ using Verse;
 namespace RatkinMihoEarTailSway
 {
     /// <summary>
-    /// Per-race pixel-calibrated chest UV envelope presets audited directly against each race's body &amp; apparel textures
-    /// across South, East/West, and North facings (accounting for HAR customDrawSize, headOffset, and custom BodyTypeDefs).
-    /// MugirlFull (0) and MoosesianFull (8) are user-verified benchmarks and preserved verbatim.
+    /// Band identifier for chest UV envelopes.
+    /// All built-in and community race/SA0 envelopes are loaded dynamically from XML Defs
+    /// (Defs/BodyPhysicsPatchDefs/*.xml via BodySoftPhysics.BodyPhysicsPatchDef) into slots 100..65000.
     /// </summary>
-    public enum ChestBand : byte
+    public enum ChestBand : ushort
     {
-        MugirlFull = 0,         // Protected benchmark: Mugirl (cds=1.5)
-        TailinFull = 1,         // Tailin (cds=1.25, hoff=(0,0.08))
-        KorossaCompact = 2,     // Korossa (cds=1.05, hod=-0.09)
-        DragonianLow = 3,       // Gloomy Dragonian body (bust + baked side/north dragon tail)
-        CinderFull = 4,         // Cinders of the Embergarden
-        KiiroPetite = 5,        // Kiiro Race
-        MihoBalanced = 6,       // Miho, the celestial fox (+ Revia/Orassan/Kijin fallback)
-        MiliraNatural = 7,      // Milira & Milian
-        MoosesianFull = 8,      // Protected benchmark: Moosesian (cds=2.0, hoff=(0,0.62))
-        NivarianHigh = 9,       // Nivarian slim high bust
-        MaruPetite = 10,        // Maru Race
-        MoyoBalanced = 11,      // Moyo 2.0 Female
-        WolfeinPetite = 12,     // Wolfein Race
-        EponaNatural = 13,      // Epona & Unicorn Female
-        KurinBalanced = 14,     // Kurin HAR Edition
-        YuranCompact = 15,      // Yuran & Yuran BlackSnake
-        DragonianApparel = 16,  // Gloomy Dragonian apparel/overlays (chest only, no baked tail)
-        VigilFull = 17,         // Misstall's Vigil Race
-        MinchoMedium = 18,      // Mincho Medium humanoid
-        MinchoLarge = 19,       // Mincho Large Humanlike & Slime
-        SnowLeopardFull = 20,   // WhiteDove LinQiyu (LQY_SnowLeopard_Race)
-        LinglanNatural = 21,    // Linglan Race (Suzuran)
-        SmeltedLoongFull = 22,  // Smelted Loong / Forging Dragon Biotech custom female bodies
-        RavenFull = 23,         // Raven Race - Embers in Shadow (ZuoYao.RavenRace)
-        SizedApparelIsolated = 24, // Universal SA0 isolated Breasts/Nipples/Apparel layers across all races
-        AyaFull = 25,           // Ayameduki standard female body (Silkiera, Zoichor, & Aya race fallback)
-        AyaOutermFull = 26,     // Ayameduki Outerm Race (HAR_Outerm)
+        DefaultNormal = 0,
+        DefaultSa = 1,
     }
 
     public readonly struct RaceChestProfile
@@ -59,20 +34,26 @@ namespace RatkinMihoEarTailSway
     }
 
     /// <summary>
-    /// Visually audited per-race chest proportion &amp; UV-envelope catalog.
-    /// Flat/petite-chibi/placeholder races (Ratkin, Rabbie, MoeLotl, Koelime, Monolyn, Ridora, Paniel, Anty) return Disabled (0%).
-    /// Small-chested races (Kiiro, Maru, Wolfein) use subtle amplitude (0.48..0.56) and firmer damping (zeta=0.33).
-    /// Medium/Full-chested adult female races use proportioned natural amplitude aligned to their exact drawn chest UV envelope.
+    /// Pure XML-driven race &amp; SA0 chest profile resolver backed by BodySoftPhysics.BodyPhysicsPatchRegistry.
+    /// Zero hardcoded race tables in C#; all race and SA0 definitions live in Defs/BodyPhysicsPatchDefs/*.xml.
     /// </summary>
     public static class RaceChestCatalog
     {
+        private readonly record struct SaProfileCacheKey(
+            ThingDef RaceDef,
+            BodyTypeDef BodyType,
+            int CupSeverity,
+            bool HasBakedSideTail);
+
         private static readonly System.Collections.Generic.Dictionary<PointerPairKey, RaceChestProfile> ProfileCache = new(64);
+        private static readonly System.Collections.Generic.Dictionary<SaProfileCacheKey, RaceChestProfile> SaProfileCache = new(128);
         private static bool checkedStandaloneMugirlMod;
         private static bool standaloneMugirlPhysicsActive;
 
         public static void ClearRuntimeCache()
         {
             ProfileCache.Clear();
+            SaProfileCache.Clear();
             checkedStandaloneMugirlMod = false;
             standaloneMugirlPhysicsActive = false;
         }
@@ -84,16 +65,28 @@ namespace RatkinMihoEarTailSway
                 return false;
             }
 
-            if ((btName.StartsWith("SmeltedLoongBody", StringComparison.OrdinalIgnoreCase)
-                 || btName.StartsWith("ForgingDragonBody", StringComparison.OrdinalIgnoreCase))
+            return (btName.StartsWith("SmeltedLoongBody", StringComparison.OrdinalIgnoreCase)
+                    || btName.StartsWith("ForgingDragonBody", StringComparison.OrdinalIgnoreCase))
                 && btName.IndexOf("Child", StringComparison.OrdinalIgnoreCase) < 0
                 && btName.IndexOf("Baby", StringComparison.OrdinalIgnoreCase) < 0
-                && btName.IndexOf("Ghoul", StringComparison.OrdinalIgnoreCase) < 0)
+                && btName.IndexOf("Ghoul", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        private static bool IsStandaloneMugirlYieldActive(string defName)
+        {
+            if (string.IsNullOrEmpty(defName)
+                || defName.IndexOf("Mugirl", StringComparison.OrdinalIgnoreCase) < 0)
             {
-                return true;
+                return false;
             }
 
-            return false;
+            if (!checkedStandaloneMugirlMod)
+            {
+                checkedStandaloneMugirlMod = true;
+                standaloneMugirlPhysicsActive = ModsConfig.IsActive("sideria.mugirljigglephysics");
+            }
+
+            return standaloneMugirlPhysicsActive;
         }
 
         public static bool TryResolveDefaultProfileForDef(ThingDef def, out RaceChestProfile profile)
@@ -107,6 +100,71 @@ namespace RatkinMihoEarTailSway
             return TryResolveProfileCore(def.defName, BodyTypeDefOf.Female, "Female", isDefProbe: true, out profile);
         }
 
+        private static bool HasAnthrosonaeGene(Pawn pawn)
+        {
+            var genesList = pawn?.genes?.GenesListForReading;
+            if (genesList == null || genesList.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < genesList.Count; i++)
+            {
+                string dn = genesList[i]?.def?.defName;
+                if (!string.IsNullOrEmpty(dn) && dn.StartsWith("ATK_Anthro", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool TryResolveSaProfile(Pawn pawn, int saCupSeverity, bool hasBakedSideTail, out RaceChestProfile profile)
+        {
+            profile = default;
+            if (pawn?.def == null || pawn.DevelopmentalStage != DevelopmentalStage.Adult || pawn.IsGhoul)
+            {
+                return false;
+            }
+
+            if (HasAnthrosonaeGene(pawn))
+            {
+                return false;
+            }
+
+            BodyTypeDef bt = pawn.story?.bodyType;
+            var saKey = new SaProfileCacheKey(pawn.def, bt, saCupSeverity, hasBakedSideTail);
+            if (SaProfileCache.TryGetValue(saKey, out profile))
+            {
+                return profile.Enabled || profile.HasBakedSideTail;
+            }
+
+            string defName = pawn.def.defName ?? string.Empty;
+            string btName = bt?.defName ?? string.Empty;
+
+            if (BodySoftPhysics.BodyPhysicsPatchRegistry.TryResolveSaPatch(
+                    defName, btName, saCupSeverity, hasBakedSideTail, out bool patchDisabled, out RaceChestProfile patchProfile))
+            {
+                profile = patchDisabled ? default : patchProfile;
+            }
+            else
+            {
+                SizedApparelBridge.ResolvePhysicsForCupSeverity(saCupSeverity, out float saAmp, out float saZeta);
+                if (saAmp > 0.01f || hasBakedSideTail)
+                {
+                    profile = new RaceChestProfile(ChestBand.DefaultSa, saAmp, saZeta, hasBakedSideTail: hasBakedSideTail);
+                }
+            }
+
+            if (SaProfileCache.Count >= 2048)
+            {
+                SaProfileCache.Clear();
+            }
+            SaProfileCache[saKey] = profile;
+            return profile.Enabled || profile.HasBakedSideTail;
+        }
+
         public static bool TryResolveProfile(Pawn pawn, out RaceChestProfile profile)
         {
             profile = default;
@@ -115,7 +173,7 @@ namespace RatkinMihoEarTailSway
                 return false;
             }
 
-            if (pawn.gender != Gender.Female)
+            if (pawn.gender != Gender.Female || HasAnthrosonaeGene(pawn))
             {
                 return false;
             }
@@ -150,239 +208,21 @@ namespace RatkinMihoEarTailSway
         {
             profile = default;
 
-            // 1. Explicitly flat / chibi / exoskeleton / mechanical / placeholder races -> STRICTLY NO CHEST PHYSICS!
-            if (defName == "Ratkin" || defName == "Ratkin_Su"
-                || defName == "Rabbie"
-                || defName == "Axolotl"
-                || defName == "Alien_Koelime"
-                || defName == "MNRace"
-                || defName == "Alien_Destrier"
-                || defName == "Alien_Ridora"
-                || defName.IndexOf("Ratkin", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Rabbie", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Axolotl", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Ridora", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Kitsune", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Paniel", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Anty", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (IsStandaloneMugirlYieldActive(defName))
             {
                 return false;
             }
 
-            // Special Case A: Biotech SmeltedLoong / ForgingDragon custom adult female bodyTypes on Human (or any host pawn)
-            if (IsSmeltedLoongAdultBodyType(btName))
+            if (BodySoftPhysics.BodyPhysicsPatchRegistry.TryResolveNormalPatch(
+                    defName, btName, isDefProbe, out bool patchDisabled, out RaceChestProfile patchProfile))
             {
-                profile = new RaceChestProfile(ChestBand.SmeltedLoongFull, 0.96f, dampingZeta: 0.28f);
-                return true;
-            }
-
-            // Special Case B: Mincho (custom bodyType names: Large Humanlike/Slime vs Medium humanoid vs Small blob; cds=1.2)
-            if (defName == "Mincho_ThingDef" || defName.IndexOf("Mincho", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (isDefProbe || btName.IndexOf("Large", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (patchDisabled)
                 {
-                    profile = new RaceChestProfile(ChestBand.MinchoLarge, 0.96f, dampingZeta: 0.26f);
-                    return true;
-                }
-                if (btName.IndexOf("Medium", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    profile = new RaceChestProfile(ChestBand.MinchoMedium, 0.55f, dampingZeta: 0.27f);
-                    return true;
-                }
-                return false;
-            }
-
-            // Special Case C: WhiteDove SnowLeopard (custom bodyType LQY_SnowLeopard_BodyType)
-            if (defName == "LQY_SnowLeopard_Race" || defName.IndexOf("SnowLeopard", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (isDefProbe || bt == BodyTypeDefOf.Female || btName.IndexOf("SnowLeopard", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    profile = new RaceChestProfile(ChestBand.SnowLeopardFull, 0.92f, dampingZeta: 0.29f);
-                    return true;
-                }
-                return false;
-            }
-
-            // Special Case D: Linglan Race (custom bodyType Linglan_Body)
-            if (defName == "Linglan_Race" || defName.IndexOf("Linglan", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (isDefProbe || bt == BodyTypeDefOf.Female || btName.IndexOf("Linglan", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    profile = new RaceChestProfile(ChestBand.LinglanNatural, 0.68f, dampingZeta: 0.31f);
-                    return true;
-                }
-                return false;
-            }
-
-            // Special Case E: Yuran & Gloomy Dragonian draw full female chests on BodyTypeDefOf.Thin
-            if (defName == "Yuran_Race" || defName.StartsWith("Yuran_", StringComparison.OrdinalIgnoreCase))
-            {
-                if (isDefProbe || bt == BodyTypeDefOf.Thin || bt == BodyTypeDefOf.Female)
-                {
-                    profile = new RaceChestProfile(ChestBand.YuranCompact, 0.96f, dampingZeta: 0.28f);
-                    return true;
-                }
-                return false;
-            }
-
-            if (defName == "Dragonian_Race" || defName.IndexOf("Dragonian", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (isDefProbe || bt == BodyTypeDefOf.Thin || bt == BodyTypeDefOf.Female)
-                {
-                    profile = new RaceChestProfile(ChestBand.DragonianLow, 1.02f, dampingZeta: 0.28f, hasBakedSideTail: true);
-                    return true;
-                }
-                return false;
-            }
-
-            // For all other races, require BodyTypeDefOf.Female (since Thin/Male/Child are flat-chested!)
-            if (bt != BodyTypeDefOf.Female)
-            {
-                return false;
-            }
-
-            // --- Petite / Small-Chested Tier (0.48x .. 0.56x, firmer damping zeta=0.33) ---
-            if (defName == "Kiiro_Race" || defName.IndexOf("Kiiro", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.KiiroPetite, 0.48f, dampingZeta: 0.33f);
-                return true;
-            }
-            if (defName == "Maru" || defName.IndexOf("Maru", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.MaruPetite, 0.52f, dampingZeta: 0.33f);
-                return true;
-            }
-            if (defName == "Wolfein_Race" || defName.IndexOf("Wolfein", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.WolfeinPetite, 0.56f, dampingZeta: 0.33f);
-                return true;
-            }
-
-            // --- Medium Natural Tier (0.72x .. 0.92x) ---
-            if (defName == "Alien_Moyo" || defName.IndexOf("Moyo", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.MoyoBalanced, 0.72f, dampingZeta: 0.30f);
-                return true;
-            }
-            if (defName == "Milira_Race" || defName == "Milian_Race" || defName.IndexOf("Milira", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.MiliraNatural, 0.75f, dampingZeta: 0.30f);
-                return true;
-            }
-            if (defName == "Alien_Epona" || defName == "Alien_Unicorn" || defName.IndexOf("Epona", StringComparison.OrdinalIgnoreCase) >= 0 || defName.IndexOf("Unicorn", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.EponaNatural, 0.84f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "Korossa")
-            {
-                profile = new RaceChestProfile(ChestBand.KorossaCompact, 0.84f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "Vigil_race" || defName.IndexOf("Vigil", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.VigilFull, 0.86f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "Alien_Miho" || defName.IndexOf("Miho", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (defName.IndexOf("Mech", StringComparison.OrdinalIgnoreCase) >= 0)
                     return false;
-                profile = new RaceChestProfile(ChestBand.MihoBalanced, 0.92f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "NivarianRace_Pawn" || defName.IndexOf("Nivarian", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (defName.IndexOf("Mech", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return false;
-                profile = new RaceChestProfile(ChestBand.NivarianHigh, 0.92f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "Kurin_Race" || defName.IndexOf("Kurin", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.KurinBalanced, 0.88f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName == "Raven_Race" || defName.IndexOf("Raven", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.RavenFull, 0.94f, dampingZeta: 0.28f);
-                return true;
-            }
-            if (defName == "HAR_Outerm" || defName.IndexOf("Outerm", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.AyaOutermFull, 1.04f, dampingZeta: 0.27f);
-                return true;
-            }
-            if (defName == "HAR_Silkiera" || defName == "HAR_Silkiera_b" || defName == "HAR_Silkiera_c"
-                || defName == "HAR_Zoichor"
-                || defName.IndexOf("Silkiera", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Zoichor", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Ayameduki", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("HAR_Aya", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.AyaFull, 0.98f, dampingZeta: 0.28f);
-                return true;
-            }
-            if (defName.IndexOf("Revia", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Orassan", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Kijin", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Nyaron", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.MihoBalanced, 0.86f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName.IndexOf("Bori", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Dryad", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.IndexOf("Celestia", StringComparison.OrdinalIgnoreCase) >= 0
-                || defName.StartsWith("ARR_", StringComparison.OrdinalIgnoreCase))
-            {
-                profile = new RaceChestProfile(ChestBand.EponaNatural, 0.82f, dampingZeta: 0.29f);
-                return true;
-            }
-            if (defName.IndexOf("Bun", StringComparison.OrdinalIgnoreCase) >= 0 && defName.IndexOf("Bunny", StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                profile = new RaceChestProfile(ChestBand.KiiroPetite, 0.56f, dampingZeta: 0.32f);
-                return true;
-            }
-            if (defName.IndexOf("Arachne", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.CinderFull, 0.94f, dampingZeta: 0.28f);
-                return true;
-            }
-
-            // --- Full Proportioned Tier (1.04x .. 1.18x) ---
-            if (defName == "Alien_Cinder" || defName.IndexOf("Cinder", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.CinderFull, 1.04f, dampingZeta: 0.28f);
-                return true;
-            }
-            if (defName == "TailinRace" || defName.IndexOf("Tailin", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.TailinFull, 1.06f, dampingZeta: 0.28f);
-                return true;
-            }
-
-            // Protected Benchmark: Moosesian Race (DO NOT ALTER)
-            if (defName == "Moosesian" || defName.IndexOf("Moosesian", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                profile = new RaceChestProfile(ChestBand.MoosesianFull, 1.18f, dampingZeta: 0.26f);
-                return true;
-            }
-
-            // Protected Benchmark: Mugirl Race (DO NOT ALTER)
-            if (defName == "Mugirl" || defName.IndexOf("Mugirl", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (!checkedStandaloneMugirlMod)
-                {
-                    checkedStandaloneMugirlMod = true;
-                    standaloneMugirlPhysicsActive = ModsConfig.IsActive("sideria.mugirljigglephysics");
                 }
-                if (standaloneMugirlPhysicsActive)
-                {
-                    return false; // Yield to dedicated Mugirl Soft Physics mod if both are active
-                }
-                profile = new RaceChestProfile(ChestBand.MugirlFull, 1.16f, dampingZeta: 0.26f);
-                return true;
+
+                profile = patchProfile;
+                return profile.Enabled;
             }
 
             return false;

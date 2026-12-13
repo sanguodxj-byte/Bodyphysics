@@ -119,9 +119,13 @@ namespace RatkinMihoEarTailSway
         public float mihoBreastAmplitude = 1.0f;
 
         public List<RaceModPhysicsOverride> raceOverrides = new();
+        public List<BodySoftPhysics.UserChestCalibration> customChestCalibrations = new();
+        public List<BodySoftPhysics.UserAppendageCalibration> customAppendageCalibrations = new();
+        public bool calibratorHelpShown = false;
 
         private Dictionary<string, RaceModPhysicsOverride> overrideMap;
         private readonly Dictionary<ThingDef, ResolvedPawnPhysicsMultipliers> resolvedDefCache = new(32);
+        private readonly Dictionary<string, ResolvedPawnPhysicsMultipliers> resolvedModKeyCache = new(32, StringComparer.OrdinalIgnoreCase);
         private bool resolvedBiotechValid;
         private ResolvedPawnPhysicsMultipliers resolvedBiotechMults;
         private int overrideRevision;
@@ -166,7 +170,17 @@ namespace RatkinMihoEarTailSway
             {
                 raceOverrides = new List<RaceModPhysicsOverride>();
             }
-            RebuildOverrideMap();
+            Scribe_Collections.Look(ref customChestCalibrations, "customChestCalibrations", LookMode.Deep);
+            if (customChestCalibrations == null)
+            {
+                customChestCalibrations = new List<BodySoftPhysics.UserChestCalibration>();
+            }
+            Scribe_Collections.Look(ref customAppendageCalibrations, "customAppendageCalibrations", LookMode.Deep);
+            if (customAppendageCalibrations == null)
+            {
+                customAppendageCalibrations = new List<BodySoftPhysics.UserAppendageCalibration>();
+            }
+            Scribe_Values.Look(ref calibratorHelpShown, "calibratorHelpShown", false);
         }
 
         public void ResetDefaults()
@@ -279,7 +293,7 @@ namespace RatkinMihoEarTailSway
             }
         }
 
-        public ResolvedPawnPhysicsMultipliers ResolveMultipliersForPawn(Pawn pawn, AppendageKind kind = AppendageKind.None)
+        public ResolvedPawnPhysicsMultipliers ResolveMultipliersForPawn(Pawn pawn, AppendageKind kind = AppendageKind.None, PawnRenderNode node = null)
         {
             if (!enabled || globalAmplitude <= 0.001f)
             {
@@ -302,7 +316,27 @@ namespace RatkinMihoEarTailSway
                 cachedWingAmp = wingAmplitude;
                 cachedBreastAmp = mihoBreastAmplitude;
                 resolvedDefCache.Clear();
+                resolvedModKeyCache.Clear();
                 resolvedBiotechValid = false;
+            }
+
+            if (node != null)
+            {
+                string nodeModKey = ActiveRaceModCatalog.ResolveModKeyForNode(node);
+                if (!string.IsNullOrEmpty(nodeModKey))
+                {
+                    if (resolvedModKeyCache.TryGetValue(nodeModKey, out ResolvedPawnPhysicsMultipliers cachedByModKey))
+                    {
+                        return cachedByModKey;
+                    }
+                    ResolvedPawnPhysicsMultipliers resolvedNodeMults = ResolveUncached(nodeModKey);
+                    if (resolvedModKeyCache.Count >= 512)
+                    {
+                        resolvedModKeyCache.Clear();
+                    }
+                    resolvedModKeyCache[nodeModKey] = resolvedNodeMults;
+                    return resolvedNodeMults;
+                }
             }
 
             bool isBiotech = (kind == AppendageKind.BiotechDualEar || kind == AppendageKind.BiotechTail)
@@ -324,7 +358,7 @@ namespace RatkinMihoEarTailSway
                 return cached;
             }
 
-            string modKey = ActiveRaceModCatalog.ResolveModKeyForPawn(pawn, kind);
+            string modKey = ActiveRaceModCatalog.ResolveModKeyForPawn(pawn, kind, node);
             ResolvedPawnPhysicsMultipliers computed = ResolveUncached(modKey);
             if (def != null && def != ThingDefOf.Human)
             {
@@ -489,11 +523,19 @@ namespace RatkinMihoEarTailSway
                 y += 4f;
             }
 
-            // Row 7: Distant view performance mode toggle
+            // Row 7: Distant view performance mode toggle (left) + Calibration Workbench button (right)
             Rect perfModeRect = new(inRect.x, y, colW, 26f);
             Widgets.CheckboxLabeled(perfModeRect, "EarTailSway_PerformanceMode".Translate(), ref Settings.distantViewPerformanceMode);
             TooltipHandler.TipRegion(perfModeRect, "EarTailSway_PerformanceModeDesc".Translate());
-            y += 30f;
+
+            Rect calibBtnRect = new(inRect.x + colW + colGap, y - 2f, colW, 28f);
+            if (Widgets.ButtonText(calibBtnRect, "EarTailSway_OpenCalibrator".Translate()))
+            {
+                SoundDefOf.Click.PlayOneShotOnCamera();
+                Find.WindowStack.Add(new Dialog_BodyPhysicsCalibrator(Settings));
+            }
+            TooltipHandler.TipRegion(calibBtnRect, "EarTailSway_OpenCalibratorDesc".Translate());
+            y += 32f;
 
             // Section divider
             GUI.color = new Color(1f, 1f, 1f, 0.22f);

@@ -11,7 +11,6 @@ Automatically reduces wind sway under roofs/indoors, with subtle occasional ear 
 
 [b]• Proportioned Chest & Apparel Dynamics[/b]
 Provides tiered adult female chest elasticity calibrated to each race's body proportions, with synchronized daily apparel motion.
-[img]https://images.steamusercontent.com/ugc/11440220976276665902/6957A1546D5788460C8736BA722C327F5B042B63/[/img]
 
 [b]• Multi-Race Showcase (2x3 Grids)[/b]
 [img]https://images.steamusercontent.com/ugc/17278328053072083794/D6CF54B518EF1B11926FAA4ACCC8C753128C0730/[/img]
@@ -23,10 +22,22 @@ Provides tiered adult female chest elasticity calibrated to each race's body pro
 Automatically detects loaded race mods and lets you toggle or fine-tune amplitudes individually per race and per part (ears, tail, wings, ahoge, chest, and apparel ratio).
 
 [h1]Supported Races[/h1]
-Ratkin, Milira, Miho, Kiiro, Yuran, Rabbie, Dragonian, Axolotl (MoeLotl), Moyo, Wolfein, Maru, Mincho, Cinders, Epona, Mugirl, Moosesian, Vigil, Korossa, Tailin, Koelime, Nivarian, Monolyn, Kurin, Raven, and vanilla Biotech xenotype features.
+Ratkin, Milira, Miho, Kiiro, Yuran, Rabbie, Dragonian, Axolotl (MoeLotl), Moyo, Wolfein, Maru, Mincho, Cinders, Epona, Mugirl, Moosesian, Vigil, Korossa, Tailin, Koelime, Nivarian, Monolyn, Kurin, Raven, Vivi, Anty, Nyaron, Revia (HAR & Biotech), Bori, Ayameduki Races (Silkiera / Zoichor / Outerm / Nearmare / Xenoorca / Idhale / Littluna / Solark / Qualeela / Idearn / Chaoura / Nexaga), Monstergirl Races, Anthrosonae (gene ears/tails/wings), plus VRE / Alpha Genes / Big & Small / Roo's Faun and vanilla Biotech xenotype features.
+
+[h1]Supported Body Retextures[/h1]
+ABC Body, ABC Body 2, Xeva Body Pack, Hooman cute, Hooman Cute Reborn, [NL] Realistic Body, Beautiful Bodies, Malang Bodies, Erin's Body Retexture, [NL] Compatible Body 2.
 
 [h1]Requirements & Compatibility[/h1]
 [list]
 [*]Requires: Harmony only (Humanoid Alien Races is completely optional — works out of the box with vanilla Biotech too).
 [*]Purely visual/rendering layer — safe to add to or remove from existing saves at any time.
 [/list]
+
+[h1]In-Game Body & Appendage Calibration Workbench[/h1]
+No manual XML editing required! Open [b]Body & Appendage Calibration Workbench[/b] directly from Mod Settings to visually calibrate any custom race, body retexture, or appendage (ears, tails, wings, ahoge, etc.):
+[list]
+[*][b]Live Deformed Preview[/b]: Side-by-side UV Editor and Live Pawn Preview — drag chest envelope boxes or appendage root/tip handles and watch the texture deform in real time.
+[*][b]Per-Facing Tuning & Hot-Reload[/b]: Fine-tune South/North/Side rigs, sway angles, amplitude, and damping independently, then hit "Save & Apply Live" for instant hot-reload.
+[*][b]One-Click Pure-XML Patch Export[/b]: Includes an in-game beginner guide and exports clean [b]BodyPhysicsPatchDef[/b] / [b]AppendagePhysicsPatchDef[/b] XML patches to share with the community.
+[/list]
+[img]https://images.steamusercontent.com/ugc/15307627330331780176/8364AD208DEB378E7CE6C5EF98071045128E1D6E/[/img]

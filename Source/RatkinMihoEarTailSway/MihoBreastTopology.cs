@@ -24,6 +24,7 @@ namespace RatkinMihoEarTailSway
         public readonly float PivotSideU;
         public readonly float PivotSideV;
         public readonly bool HasNorthSilhouette;
+        public readonly bool HasBakedSideTail;
 
         public ChestEnvelopeSpec(
             float southVBot, float southVCenter, float southVTop,
@@ -31,7 +32,8 @@ namespace RatkinMihoEarTailSway
             float sideWallU, float sideTipU, float sideVBot, float sideUnderbustDrop, float sideVTop,
             float pivotSouthU, float pivotSouthV, float pivotSideU, float pivotSideV,
             float sideBellyPush = 0.044f,
-            bool hasNorthSilhouette = false)
+            bool hasNorthSilhouette = false,
+            bool hasBakedSideTail = false)
         {
             SouthVBot = southVBot;
             SouthVCenter = southVCenter;
@@ -50,6 +52,7 @@ namespace RatkinMihoEarTailSway
             PivotSideU = pivotSideU;
             PivotSideV = pivotSideV;
             HasNorthSilhouette = hasNorthSilhouette;
+            HasBakedSideTail = hasBakedSideTail;
         }
     }
 
@@ -104,7 +107,7 @@ namespace RatkinMihoEarTailSway
         int OffYMilli,
         int ScaleXMilli,
         int ScaleYMilli,
-        SaTextureContourBounds SaBounds = default)
+        int CrossFitMeshId = 0)
     {
         public static MihoChestTopologyKey Create(
             ChestBand band,
@@ -113,19 +116,19 @@ namespace RatkinMihoEarTailSway
             bool flipped,
             Vector2 bodyUvOffset,
             Vector2 bodyUvScale,
-            SaTextureContourBounds saBounds = default)
+            int crossFitMeshId = 0)
         {
             return new MihoChestTopologyKey(
                 band,
                 facing.AsInt,
-                Mathf.RoundToInt(size.x * 1000f),
-                Mathf.RoundToInt(size.y * 1000f),
+                Mathf.RoundToInt(size.x * 200f),
+                Mathf.RoundToInt(size.y * 200f),
                 flipped,
-                Mathf.RoundToInt(bodyUvOffset.x * 1000f),
-                Mathf.RoundToInt(bodyUvOffset.y * 1000f),
-                Mathf.RoundToInt(bodyUvScale.x * 1000f),
-                Mathf.RoundToInt(bodyUvScale.y * 1000f),
-                saBounds);
+                Mathf.RoundToInt(bodyUvOffset.x * 200f),
+                Mathf.RoundToInt(bodyUvOffset.y * 200f),
+                Mathf.RoundToInt(bodyUvScale.x * 200f),
+                Mathf.RoundToInt(bodyUvScale.y * 200f),
+                crossFitMeshId);
         }
     }
 
@@ -144,12 +147,37 @@ namespace RatkinMihoEarTailSway
         private const float BackLiftBottomRight = 0.0007317074f;
 
         private static readonly Dictionary<MihoChestTopologyKey, MihoBreastTopology> Cache = new();
+        private static readonly Dictionary<MihoChestTopologyKey, MihoBreastTopology> CrossFitCache = new();
+        private static readonly Dictionary<ChestBand, ChestEnvelopeSpec> CustomEnvelopes = new();
+
+        public static void RegisterCustomEnvelope(ChestBand band, ChestEnvelopeSpec spec)
+        {
+            CustomEnvelopes[band] = spec;
+            Cache.Clear();
+            CrossFitCache.Clear();
+        }
+
+        public static void ClearCustomEnvelopes()
+        {
+            if (CustomEnvelopes.Count > 0)
+            {
+                CustomEnvelopes.Clear();
+                Cache.Clear();
+                CrossFitCache.Clear();
+            }
+        }
+
+        public static void ClearCrossFitCache()
+        {
+            CrossFitCache.Clear();
+        }
 
         public readonly MihoChestTopologyKey Key;
         public readonly ChestBand Band;
         public readonly Rot4 Facing;
         public readonly Vector2 Size;
         public readonly bool Flipped;
+        public readonly Mesh SourceRestoreMesh;
         public readonly Vector2 BodyUvOffset;
         public readonly Vector2 BodyUvScale;
         public readonly Vector2 EffectiveDispSpan;
@@ -161,220 +189,30 @@ namespace RatkinMihoEarTailSway
         public readonly Vector2 LeftRootPivotLocal;
         public readonly Vector2 RightRootPivotLocal;
         public readonly Vector2 BakedTailPivotLocal;
+        public readonly bool HasBakedSideTail;
         public readonly MihoBreastVertex[] ActiveVertices;
         public readonly Waylith.Graphics.Meshes.MeshBounds PaddedEngineBounds;
-
         public static ChestEnvelopeSpec GetEnvelopeSpec(ChestBand band)
         {
-            return band switch
+            if (CustomEnvelopes.Count > 0 && CustomEnvelopes.TryGetValue(band, out ChestEnvelopeSpec customSpec))
             {
-                // Protected Benchmark: Mugirl (cds=1.5): hugs outer edge of thick black chest outline (DO NOT ALTER)
-                ChestBand.MugirlFull => new ChestEnvelopeSpec(
-                    southVBot: 0.352f, southVCenter: 0.452f, southVTop: 0.562f,
-                    southUOuter: 0.305f, southUCenter: 0.420f, southUInner: 0.502f,
-                    sideWallU: 0.498f, sideTipU: 0.785f, sideVBot: 0.392f, sideUnderbustDrop: 0.062f, sideVTop: 0.568f,
-                    pivotSouthU: 0.455f, pivotSouthV: 0.515f, pivotSideU: 0.530f, pivotSideV: 0.535f,
-                    sideBellyPush: 0.054f, hasNorthSilhouette: true),
+                return customSpec;
+            }
 
-                // Protected Benchmark: Moosesian (cds=2.0, hoff=(0,0.62)): hugs outer edge of thick black chest outline (DO NOT ALTER)
-                ChestBand.MoosesianFull => new ChestEnvelopeSpec(
-                    southVBot: 0.382f, southVCenter: 0.505f, southVTop: 0.635f,
-                    southUOuter: 0.282f, southUCenter: 0.410f, southUInner: 0.502f,
-                    sideWallU: 0.530f, sideTipU: 0.855f, sideVBot: 0.426f, sideUnderbustDrop: 0.065f, sideVTop: 0.638f,
-                    pivotSouthU: 0.450f, pivotSouthV: 0.565f, pivotSideU: 0.550f, pivotSideV: 0.585f,
-                    sideBellyPush: 0.088f, hasNorthSilhouette: true),
-
-                // Kiiro: petite bust v=[0.436..0.538], East peak=(0.581,0.481) belly=0.558
-                ChestBand.KiiroPetite => new ChestEnvelopeSpec(
-                    southVBot: 0.436f, southVCenter: 0.487f, southVTop: 0.538f,
-                    southUOuter: 0.372f, southUCenter: 0.434f, southUInner: 0.494f,
-                    sideWallU: 0.522f, sideTipU: 0.670f, sideVBot: 0.444f, sideUnderbustDrop: 0.028f, sideVTop: 0.544f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.514f, pivotSideU: 0.540f, pivotSideV: 0.520f,
-                    sideBellyPush: 0.038f),
-
-                // Maru: petite-medium bust v=[0.436..0.552], East peak=(0.615,0.490) belly=0.580
-                ChestBand.MaruPetite => new ChestEnvelopeSpec(
-                    southVBot: 0.436f, southVCenter: 0.494f, southVTop: 0.552f,
-                    southUOuter: 0.366f, southUCenter: 0.430f, southUInner: 0.495f,
-                    sideWallU: 0.522f, sideTipU: 0.710f, sideVBot: 0.446f, sideUnderbustDrop: 0.034f, sideVTop: 0.558f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.526f, pivotSideU: 0.544f, pivotSideV: 0.534f,
-                    sideBellyPush: 0.056f),
-
-                // Moyo 2.0: balanced bust v=[0.438..0.542], East peak=(0.588,0.475) belly=0.576
-                ChestBand.MoyoBalanced => new ChestEnvelopeSpec(
-                    southVBot: 0.438f, southVCenter: 0.490f, southVTop: 0.542f,
-                    southUOuter: 0.366f, southUCenter: 0.430f, southUInner: 0.496f,
-                    sideWallU: 0.524f, sideTipU: 0.685f, sideVBot: 0.444f, sideUnderbustDrop: 0.028f, sideVTop: 0.548f,
-                    pivotSouthU: 0.455f, pivotSouthV: 0.518f, pivotSideU: 0.542f, pivotSideV: 0.524f,
-                    sideBellyPush: 0.052f),
-
-                // Wolfein: higher petite bust v=[0.450..0.554], East peak=(0.593,0.500) belly=0.563
-                ChestBand.WolfeinPetite => new ChestEnvelopeSpec(
-                    southVBot: 0.450f, southVCenter: 0.502f, southVTop: 0.554f,
-                    southUOuter: 0.372f, southUCenter: 0.436f, southUInner: 0.495f,
-                    sideWallU: 0.514f, sideTipU: 0.688f, sideVBot: 0.460f, sideUnderbustDrop: 0.030f, sideVTop: 0.568f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.530f, pivotSideU: 0.536f, pivotSideV: 0.534f,
-                    sideBellyPush: 0.048f),
-
-                // Milira & Milian: high bust v=[0.472..0.576], East peak=(0.599,0.528) belly=0.560
-                ChestBand.MiliraNatural => new ChestEnvelopeSpec(
-                    southVBot: 0.472f, southVCenter: 0.525f, southVTop: 0.576f,
-                    southUOuter: 0.368f, southUCenter: 0.432f, southUInner: 0.496f,
-                    sideWallU: 0.514f, sideTipU: 0.692f, sideVBot: 0.480f, sideUnderbustDrop: 0.032f, sideVTop: 0.584f,
-                    pivotSouthU: 0.460f, pivotSouthV: 0.552f, pivotSideU: 0.536f, pivotSideV: 0.560f,
-                    sideBellyPush: 0.046f),
-
-                // Epona & Unicorn: bust v=[0.462..0.562], East peak=(0.606,0.505) belly=0.565
-                ChestBand.EponaNatural => new ChestEnvelopeSpec(
-                    southVBot: 0.462f, southVCenter: 0.512f, southVTop: 0.562f,
-                    southUOuter: 0.382f, southUCenter: 0.440f, southUInner: 0.496f,
-                    sideWallU: 0.516f, sideTipU: 0.700f, sideVBot: 0.466f, sideUnderbustDrop: 0.032f, sideVTop: 0.564f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.540f, pivotSideU: 0.536f, pivotSideV: 0.544f,
-                    sideBellyPush: 0.048f),
-
-                // Miho (+ Revia/Orassan/Kijin): balanced bust v=[0.438..0.548], East peak=(0.604,0.497) belly=0.548
-                ChestBand.MihoBalanced => new ChestEnvelopeSpec(
+            // Neutral fallback envelope used only if no XML BodyPhysicsPatchDef matched
+            return band == ChestBand.DefaultSa
+                ? new ChestEnvelopeSpec(
+                    southVBot: 0.409f, southVCenter: 0.489f, southVTop: 0.569f,
+                    southUOuter: 0.359f, southUCenter: 0.437f, southUInner: 0.500f,
+                    sideWallU: 0.491f, sideTipU: 0.697f, sideVBot: 0.423f, sideUnderbustDrop: 0.035f, sideVTop: 0.576f,
+                    pivotSouthU: 0.461f, pivotSouthV: 0.524f, pivotSideU: 0.511f, pivotSideV: 0.533f,
+                    sideBellyPush: 0.031f)
+                : new ChestEnvelopeSpec(
                     southVBot: 0.438f, southVCenter: 0.494f, southVTop: 0.548f,
                     southUOuter: 0.368f, southUCenter: 0.432f, southUInner: 0.496f,
                     sideWallU: 0.496f, sideTipU: 0.700f, sideVBot: 0.448f, sideUnderbustDrop: 0.036f, sideVTop: 0.558f,
                     pivotSouthU: 0.456f, pivotSouthV: 0.522f, pivotSideU: 0.526f, pivotSideV: 0.532f,
-                    sideBellyPush: 0.052f),
-
-                // Kurin HAR: bust v=[0.438..0.556], East peak=(0.607,0.509) belly=0.576
-                ChestBand.KurinBalanced => new ChestEnvelopeSpec(
-                    southVBot: 0.438f, southVCenter: 0.496f, southVTop: 0.556f,
-                    southUOuter: 0.358f, southUCenter: 0.428f, southUInner: 0.496f,
-                    sideWallU: 0.520f, sideTipU: 0.702f, sideVBot: 0.448f, sideUnderbustDrop: 0.032f, sideVTop: 0.574f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.528f, pivotSideU: 0.540f, pivotSideV: 0.534f,
-                    sideBellyPush: 0.056f),
-
-                // Yuran & Yuran_Snake: bust v=[0.394..0.510], East peak=(0.631,0.460) belly=0.596
-                ChestBand.YuranCompact => new ChestEnvelopeSpec(
-                    southVBot: 0.394f, southVCenter: 0.452f, southVTop: 0.510f,
-                    southUOuter: 0.362f, southUCenter: 0.430f, southUInner: 0.495f,
-                    sideWallU: 0.532f, sideTipU: 0.728f, sideVBot: 0.408f, sideUnderbustDrop: 0.036f, sideVTop: 0.520f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.484f, pivotSideU: 0.556f, pivotSideV: 0.494f,
-                    sideBellyPush: 0.064f),
-
-                // Dragonian body & apparel: bust v=[0.400..0.520], East peak=(0.662,0.460) belly=0.627
-                ChestBand.DragonianLow or ChestBand.DragonianApparel => new ChestEnvelopeSpec(
-                    southVBot: 0.400f, southVCenter: 0.460f, southVTop: 0.520f,
-                    southUOuter: 0.356f, southUCenter: 0.430f, southUInner: 0.495f,
-                    sideWallU: 0.570f, sideTipU: 0.758f, sideVBot: 0.408f, sideUnderbustDrop: 0.036f, sideVTop: 0.528f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.492f, pivotSideU: 0.590f, pivotSideV: 0.502f,
-                    sideBellyPush: 0.058f),
-
-                // Korossa (cds=1.05): compact lower bust v=[0.402..0.512], East peak=(0.620,0.460) belly=0.576
-                ChestBand.KorossaCompact => new ChestEnvelopeSpec(
-                    southVBot: 0.402f, southVCenter: 0.457f, southVTop: 0.512f,
-                    southUOuter: 0.365f, southUCenter: 0.432f, southUInner: 0.495f,
-                    sideWallU: 0.520f, sideTipU: 0.715f, sideVBot: 0.406f, sideUnderbustDrop: 0.036f, sideVTop: 0.520f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.486f, pivotSideU: 0.544f, pivotSideV: 0.494f,
-                    sideBellyPush: 0.056f),
-
-                // Vigil (cds=1.07x0.98): full bust v=[0.398..0.542], East peak=(0.620,0.475) belly=0.540
-                ChestBand.VigilFull => new ChestEnvelopeSpec(
-                    southVBot: 0.398f, southVCenter: 0.468f, southVTop: 0.542f,
-                    southUOuter: 0.340f, southUCenter: 0.424f, southUInner: 0.498f,
-                    sideWallU: 0.494f, sideTipU: 0.720f, sideVBot: 0.412f, sideUnderbustDrop: 0.044f, sideVTop: 0.550f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.512f, pivotSideU: 0.524f, pivotSideV: 0.522f,
-                    sideBellyPush: 0.048f),
-
-                // Cinders: full bust v=[0.402..0.536], East peak=(0.634,0.475) belly=0.575
-                ChestBand.CinderFull => new ChestEnvelopeSpec(
-                    southVBot: 0.402f, southVCenter: 0.469f, southVTop: 0.536f,
-                    southUOuter: 0.320f, southUCenter: 0.418f, southUInner: 0.498f,
-                    sideWallU: 0.518f, sideTipU: 0.732f, sideVBot: 0.404f, sideUnderbustDrop: 0.042f, sideVTop: 0.542f,
-                    pivotSouthU: 0.455f, pivotSouthV: 0.506f, pivotSideU: 0.542f, pivotSideV: 0.514f,
-                    sideBellyPush: 0.060f),
-
-                // Tailin (cds=1.25, hoff=(0,0.08)): wide full bust v=[0.388..0.535], East peak=(0.620,0.474) belly=0.562
-                ChestBand.TailinFull => new ChestEnvelopeSpec(
-                    southVBot: 0.388f, southVCenter: 0.462f, southVTop: 0.535f,
-                    southUOuter: 0.340f, southUCenter: 0.422f, southUInner: 0.498f,
-                    sideWallU: 0.505f, sideTipU: 0.720f, sideVBot: 0.402f, sideUnderbustDrop: 0.044f, sideVTop: 0.542f,
-                    pivotSouthU: 0.454f, pivotSouthV: 0.504f, pivotSideU: 0.532f, pivotSideV: 0.512f,
-                    sideBellyPush: 0.058f),
-
-                // Nivarian: slim high bust v=[0.466..0.580], East peak=(0.618,0.525) belly=0.552
-                ChestBand.NivarianHigh => new ChestEnvelopeSpec(
-                    southVBot: 0.466f, southVCenter: 0.522f, southVTop: 0.580f,
-                    southUOuter: 0.376f, southUCenter: 0.436f, southUInner: 0.496f,
-                    sideWallU: 0.512f, sideTipU: 0.715f, sideVBot: 0.472f, sideUnderbustDrop: 0.034f, sideVTop: 0.588f,
-                    pivotSouthU: 0.460f, pivotSouthV: 0.556f, pivotSideU: 0.534f, pivotSideV: 0.562f,
-                    sideBellyPush: 0.042f),
-
-                // Mincho Medium (cds=1.2): slime-medium high bust v=[0.482..0.578], East peak=(0.682,0.555) belly=0.646
-                ChestBand.MinchoMedium => new ChestEnvelopeSpec(
-                    southVBot: 0.482f, southVCenter: 0.530f, southVTop: 0.578f,
-                    southUOuter: 0.376f, southUCenter: 0.438f, southUInner: 0.495f,
-                    sideWallU: 0.578f, sideTipU: 0.775f, sideVBot: 0.498f, sideUnderbustDrop: 0.032f, sideVTop: 0.630f,
-                    pivotSouthU: 0.460f, pivotSouthV: 0.554f, pivotSideU: 0.592f, pivotSideV: 0.596f,
-                    sideBellyPush: 0.064f),
-
-                // Mincho Large Humanlike & Slime (cds=1.2): full bust v=[0.412..0.556], East peak=(0.631,0.498) belly=0.550
-                ChestBand.MinchoLarge => new ChestEnvelopeSpec(
-                    southVBot: 0.412f, southVCenter: 0.482f, southVTop: 0.556f,
-                    southUOuter: 0.342f, southUCenter: 0.424f, southUInner: 0.498f,
-                    sideWallU: 0.498f, sideTipU: 0.728f, sideVBot: 0.422f, sideUnderbustDrop: 0.042f, sideVTop: 0.568f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.526f, pivotSideU: 0.528f, pivotSideV: 0.536f,
-                    sideBellyPush: 0.052f),
-
-                // WhiteDove SnowLeopard (LinQiyu): full bust v=[0.468..0.580], East peak=(0.645,0.523) belly=0.623
-                ChestBand.SnowLeopardFull => new ChestEnvelopeSpec(
-                    southVBot: 0.468f, southVCenter: 0.524f, southVTop: 0.580f,
-                    southUOuter: 0.358f, southUCenter: 0.430f, southUInner: 0.496f,
-                    sideWallU: 0.562f, sideTipU: 0.738f, sideVBot: 0.476f, sideUnderbustDrop: 0.028f, sideVTop: 0.586f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.552f, pivotSideU: 0.582f, pivotSideV: 0.560f,
-                    sideBellyPush: 0.056f),
-
-                // Linglan (Suzuran): natural bust v=[0.498..0.586], East peak=(0.591,0.544) belly=0.575
-                ChestBand.LinglanNatural => new ChestEnvelopeSpec(
-                    southVBot: 0.498f, southVCenter: 0.542f, southVTop: 0.586f,
-                    southUOuter: 0.376f, southUCenter: 0.438f, southUInner: 0.495f,
-                    sideWallU: 0.528f, sideTipU: 0.684f, sideVBot: 0.502f, sideUnderbustDrop: 0.026f, sideVTop: 0.604f,
-                    pivotSouthU: 0.460f, pivotSouthV: 0.564f, pivotSideU: 0.544f, pivotSideV: 0.568f,
-                    sideBellyPush: 0.046f),
-
-                // SmeltedLoong / ForgingDragon: full bust v=[0.414..0.574], East peak=(0.630,0.520) belly=0.560
-                ChestBand.SmeltedLoongFull => new ChestEnvelopeSpec(
-                    southVBot: 0.414f, southVCenter: 0.492f, southVTop: 0.574f,
-                    southUOuter: 0.332f, southUCenter: 0.420f, southUInner: 0.498f,
-                    sideWallU: 0.496f, sideTipU: 0.730f, sideVBot: 0.442f, sideUnderbustDrop: 0.046f, sideVTop: 0.588f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.538f, pivotSideU: 0.528f, pivotSideV: 0.552f,
-                    sideBellyPush: 0.062f),
-
-                // Raven Race (ZuoYao.RavenRace): full bust South v=[0.422..0.560] u=[0.398..0.600], East peak=(0.631,0.480) wall=0.566
-                ChestBand.RavenFull => new ChestEnvelopeSpec(
-                    southVBot: 0.422f, southVCenter: 0.482f, southVTop: 0.560f,
-                    southUOuter: 0.388f, southUCenter: 0.448f, southUInner: 0.502f,
-                    sideWallU: 0.545f, sideTipU: 0.642f, sideVBot: 0.424f, sideUnderbustDrop: 0.022f, sideVTop: 0.564f,
-                    pivotSouthU: 0.468f, pivotSouthV: 0.530f, pivotSideU: 0.548f, pivotSideV: 0.536f,
-                    sideBellyPush: 0.036f),
-
-                // Ayameduki Silkiera & Zoichor (cds=1.0): high full bust South v=[0.500..0.638], East peak=(0.685,0.573) belly=0.603
-                ChestBand.AyaFull => new ChestEnvelopeSpec(
-                    southVBot: 0.500f, southVCenter: 0.568f, southVTop: 0.638f,
-                    southUOuter: 0.362f, southUCenter: 0.432f, southUInner: 0.498f,
-                    sideWallU: 0.555f, sideTipU: 0.740f, sideVBot: 0.506f, sideUnderbustDrop: 0.036f, sideVTop: 0.644f,
-                    pivotSouthU: 0.458f, pivotSouthV: 0.602f, pivotSideU: 0.578f, pivotSideV: 0.608f,
-                    sideBellyPush: 0.056f),
-
-                // Ayameduki Outerm (cds=1.0): voluptuous high bust South v=[0.496..0.640], East peak=(0.726,0.575) belly=0.620
-                ChestBand.AyaOutermFull => new ChestEnvelopeSpec(
-                    southVBot: 0.496f, southVCenter: 0.568f, southVTop: 0.640f,
-                    southUOuter: 0.356f, southUCenter: 0.430f, southUInner: 0.498f,
-                    sideWallU: 0.580f, sideTipU: 0.778f, sideVBot: 0.504f, sideUnderbustDrop: 0.042f, sideVTop: 0.648f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.604f, pivotSideU: 0.602f, pivotSideV: 0.610f,
-                    sideBellyPush: 0.062f),
-
-                _ => new ChestEnvelopeSpec(
-                    southVBot: 0.438f, southVCenter: 0.494f, southVTop: 0.548f,
-                    southUOuter: 0.368f, southUCenter: 0.432f, southUInner: 0.496f,
-                    sideWallU: 0.496f, sideTipU: 0.700f, sideVBot: 0.448f, sideUnderbustDrop: 0.036f, sideVTop: 0.558f,
-                    pivotSouthU: 0.456f, pivotSouthV: 0.522f, pivotSideU: 0.526f, pivotSideV: 0.532f,
-                    sideBellyPush: 0.052f),
-            };
+                    sideBellyPush: 0.052f);
         }
 
         private MihoBreastTopology(
@@ -384,8 +222,7 @@ namespace RatkinMihoEarTailSway
             Vector2 size,
             bool flipped,
             Vector2 bodyUvOffset,
-            Vector2 bodyUvScale,
-            SaTextureContourBounds saBounds = default)
+            Vector2 bodyUvScale)
         {
             Key = key;
             Band = band;
@@ -400,47 +237,26 @@ namespace RatkinMihoEarTailSway
                 size.x / BodyUvScale.x,
                 size.y / BodyUvScale.y);
 
-            bool isSaPerTexture = band == ChestBand.SizedApparelIsolated && saBounds.IsValid;
-            ChestEnvelopeSpec spec = isSaPerTexture ? default : GetEnvelopeSpec(band);
-            bool isDragonianSide = !isSaPerTexture && band == ChestBand.DragonianLow && (facing == Rot4.East || facing == Rot4.West);
-            bool isDragonianNorth = !isSaPerTexture && band == ChestBand.DragonianLow && facing == Rot4.North;
+            ChestEnvelopeSpec spec = GetEnvelopeSpec(band);
+            HasBakedSideTail = spec.HasBakedSideTail;
+            bool isDragonianSide = spec.HasBakedSideTail && (facing == Rot4.East || facing == Rot4.West);
+            bool isDragonianNorth = spec.HasBakedSideTail && facing == Rot4.North;
 
             // Map active body UV domain back to this node's screenU / v domain so subdivision concentrates right on the chest!
-            float bodyUMin, bodyUMax, bodyVMin, bodyVMax;
-            if (isSaPerTexture)
-            {
-                float texUMin = Mathf.Max(0.02f, saBounds.UMin - 0.015f);
-                float texUMax = Mathf.Min(0.98f, saBounds.UMax + 0.015f);
-                bodyUMin = flipped ? (1f - texUMax) : texUMin;
-                bodyUMax = flipped ? (1f - texUMin) : texUMax;
-                bodyVMin = Mathf.Max(0.02f, saBounds.VMin - 0.015f);
-                bodyVMax = Mathf.Min(0.98f, saBounds.VMax + 0.015f);
-            }
-            else
-            {
-                bodyUMin = isDragonianSide ? 0.14f : Mathf.Min(spec.SouthUOuter - 0.03f, 0.25f);
-                bodyUMax = Mathf.Max(1f - spec.SouthUOuter + 0.03f, spec.SideTipU + 0.02f);
-                bodyVMin = isDragonianNorth ? 0.03f : (isDragonianSide ? 0.14f : Mathf.Max(0.08f, Mathf.Min(spec.SouthVBot, spec.SideVBot - spec.SideUnderbustDrop) - 0.03f));
-                bodyVMax = Mathf.Min(0.92f, Mathf.Max(spec.SouthVTop, spec.SideVTop) + 0.03f);
-            }
+            float bodyUMin = isDragonianSide ? 0.14f : Mathf.Min(spec.SouthUOuter - 0.03f, 0.25f);
+            float bodyUMax = Mathf.Max(1f - spec.SouthUOuter + 0.03f, spec.SideTipU + 0.02f);
+            float bodyVMin = isDragonianNorth ? 0.03f : (isDragonianSide ? 0.14f : Mathf.Max(0.08f, Mathf.Min(spec.SouthVBot, spec.SideVBot - spec.SideUnderbustDrop) - 0.03f));
+            float bodyVMax = Mathf.Min(0.92f, Mathf.Max(spec.SouthVTop, spec.SideVTop) + 0.03f);
 
-            float nodeUMin = Mathf.Clamp(0.5f + (bodyUMin - 0.5f - BodyUvOffset.x) / BodyUvScale.x, 0.02f, 0.94f);
-            float nodeUMax = Mathf.Clamp(0.5f + (bodyUMax - 0.5f - BodyUvOffset.x) / BodyUvScale.x, Mathf.Min(0.98f, nodeUMin + 0.04f), 0.98f);
-            float nodeVMin = Mathf.Clamp(0.5f + (bodyVMin - 0.5f - BodyUvOffset.y) / BodyUvScale.y, 0.02f, 0.94f);
-            float nodeVMax = Mathf.Clamp(0.5f + (bodyVMax - 0.5f - BodyUvOffset.y) / BodyUvScale.y, Mathf.Min(0.98f, nodeVMin + 0.04f), 0.98f);
+            float nodeUMin = Mathf.Clamp(0.5f + (bodyUMin - 0.5f - BodyUvOffset.x) / BodyUvScale.x, 0.04f, 0.48f);
+            float nodeUMax = Mathf.Clamp(0.5f + (bodyUMax - 0.5f - BodyUvOffset.x) / BodyUvScale.x, 0.52f, 0.96f);
+            float nodeVMin = Mathf.Clamp(0.5f + (bodyVMin - 0.5f - BodyUvOffset.y) / BodyUvScale.y, 0.03f, 0.48f);
+            float nodeVMax = Mathf.Clamp(0.5f + (bodyVMax - 0.5f - BodyUvOffset.y) / BodyUvScale.y, 0.52f, 0.96f);
 
             float[] uGrid = BuildAxisSteps(nodeUMin, nodeUMax, InnerCols);
             float[] vGrid = BuildAxisSteps(nodeVMin, nodeVMax, InnerRows);
 
-            Vector2 leftRootBodyScreenUV, rightRootBodyScreenUV;
-            if (isSaPerTexture)
-            {
-                ResolveSaPerTexturePivotsScreenUV(in saBounds, facing, flipped, out leftRootBodyScreenUV, out rightRootBodyScreenUV);
-            }
-            else
-            {
-                ResolvePivotsBodyScreenUV(in spec, facing, flipped, out leftRootBodyScreenUV, out rightRootBodyScreenUV);
-            }
+            ResolvePivotsBodyScreenUV(in spec, facing, flipped, out Vector2 leftRootBodyScreenUV, out Vector2 rightRootBodyScreenUV);
             Vector2 leftRootNodeUV = BodyToNodeScreenUV(leftRootBodyScreenUV);
             Vector2 rightRootNodeUV = BodyToNodeScreenUV(rightRootBodyScreenUV);
             LeftRootPivotLocal = new Vector2((leftRootNodeUV.x - 0.5f) * size.x, (leftRootNodeUV.y - 0.5f) * size.y);
@@ -471,30 +287,22 @@ namespace RatkinMihoEarTailSway
 
                     float x = (screenU - 0.5f) * size.x;
                     float z = (v - 0.5f) * size.y;
-                    // SA0/SAR stacks layers at 1/50th of a RimWorld layer (0.0000073); keep SA0 quads strictly flat at y=0
-                    // so BackLift (+0.00183 = 5 layers) can never push SA0 breasts behind Body or through Apparel!
-                    float y = isSaPerTexture
-                        ? 0f
-                        : ((1f - v) * (screenU * BackLiftBottomRight) + v * BackLiftTop);
+                    // Evaluate exact vanilla NewPlaneMesh(backLift: true) 2-triangle surface in unified Body UV space
+                    // so Body, Apparel, SA0 Breasts/Nipples, and SA0 lower-body/genital layers share the exact same Y
+                    // without the +0.5-layer upward bulge of bilinear interpolation that occluded low-layer SA0 parts.
+                    float y = bodyScreenU <= bodyV
+                        ? bodyV * BackLiftTop
+                        : bodyV * (BackLiftTop - BackLiftBottomRight) + bodyScreenU * BackLiftBottomRight;
 
                     var bindPos = new Vector3(x, y, z);
                     BindVertices[idx] = bindPos;
                     UVs[idx] = new Vector2(texU, v);
                     Normals[idx] = Vector3.up;
 
-                    float wLR, wLT, wRR, wRT;
-                    float cleavGuard;
-                    if (isSaPerTexture)
-                    {
-                        EvalSaPerTextureWeights(in saBounds, facing, flipped, bodyTexU, bodyV, out wLR, out wLT, out wRR, out wRT, out cleavGuard);
-                    }
-                    else
-                    {
-                        EvaluateWeights(in spec, facing, flipped, bodyTexU, bodyV, out wLR, out wLT, out wRR, out wRT);
-                        cleavGuard = facing == Rot4.South
-                            ? (0.38f + 0.62f * SoftAppendageTopology.SmootherStep(0.002f, 0.024f, Mathf.Abs(bodyTexU - 0.5f)))
-                            : 1f;
-                    }
+                    EvaluateWeights(in spec, facing, flipped, bodyTexU, bodyV, out float wLR, out float wLT, out float wRR, out float wRT);
+                    float cleavGuard = facing == Rot4.South
+                        ? (0.38f + 0.62f * SoftAppendageTopology.SmootherStep(0.002f, 0.024f, Mathf.Abs(bodyTexU - 0.5f)))
+                        : 1f;
 
                     float total = wLR + wLT + wRR + wRT;
                     if (total > 1f)
@@ -570,7 +378,145 @@ namespace RatkinMihoEarTailSway
             BindTemplateMesh.uv = UVs;
             BindTemplateMesh.normals = Normals;
             BindTemplateMesh.SetTriangles(Triangles, 0, calculateBounds: true);
-            EarTailRuntimeRegistry.RegisterDynamicMeshMeta(BindTemplateMesh, Size, Flipped);
+            EarTailRuntimeRegistry.RegisterDynamicMeshMeta(BindTemplateMesh, Size, Flipped, SourceRestoreMesh, Key.CrossFitMeshId);
+        }
+
+        private MihoBreastTopology(
+            MihoChestTopologyKey key,
+            ChestBand band,
+            Rot4 facing,
+            Vector2 size,
+            bool flipped,
+            Vector2 bodyUvOffset,
+            Vector2 bodyUvScale,
+            Mesh sourceMesh,
+            Vector3[] restVertices,
+            Vector2[] restUvs,
+            int[] restTriangles)
+        {
+            Key = key;
+            Band = band;
+            Facing = facing;
+            Size = size;
+            Flipped = flipped;
+            SourceRestoreMesh = sourceMesh;
+            BodyUvOffset = bodyUvOffset;
+            BodyUvScale = new Vector2(
+                Mathf.Max(0.25f, bodyUvScale.x),
+                Mathf.Max(0.25f, bodyUvScale.y));
+            EffectiveDispSpan = new Vector2(
+                size.x / BodyUvScale.x,
+                size.y / BodyUvScale.y);
+
+            ChestEnvelopeSpec spec = GetEnvelopeSpec(band);
+            HasBakedSideTail = spec.HasBakedSideTail;
+            bool isDragonianSide = spec.HasBakedSideTail && (facing == Rot4.East || facing == Rot4.West);
+            bool isDragonianNorth = spec.HasBakedSideTail && facing == Rot4.North;
+
+            ResolvePivotsBodyScreenUV(in spec, facing, flipped, out Vector2 leftRootBodyScreenUV, out Vector2 rightRootBodyScreenUV);
+            Vector2 leftRootNodeUV = BodyToNodeScreenUV(leftRootBodyScreenUV);
+            Vector2 rightRootNodeUV = BodyToNodeScreenUV(rightRootBodyScreenUV);
+            LeftRootPivotLocal = new Vector2((leftRootNodeUV.x - 0.5f) * size.x, (leftRootNodeUV.y - 0.5f) * size.y);
+            RightRootPivotLocal = new Vector2((rightRootNodeUV.x - 0.5f) * size.x, (rightRootNodeUV.y - 0.5f) * size.y);
+
+            float tailRootBodyScreenU = isDragonianNorth ? 0.500f : (flipped ? (1f - 0.442f) : 0.442f);
+            Vector2 tailNodeUV = BodyToNodeScreenUV(new Vector2(tailRootBodyScreenU, 0.335f));
+            BakedTailPivotLocal = new Vector2((tailNodeUV.x - 0.5f) * size.x, (tailNodeUV.y - 0.5f) * size.y);
+
+            int vertCount = restVertices.Length;
+            BindVertices = new Vector3[vertCount];
+            Normals = new Vector3[vertCount];
+            UVs = new Vector2[vertCount];
+            var activeList = new List<MihoBreastVertex>(Mathf.Min(vertCount, 320));
+
+            float invSizeX = size.x > 0.001f ? (1f / size.x) : 1f;
+            float invSizeY = size.y > 0.001f ? (1f / size.y) : 1f;
+            float maxAbsX = 0.5f * size.x;
+            float maxAbsZ = 0.5f * size.y;
+
+            for (int idx = 0; idx < vertCount; idx++)
+            {
+                Vector3 rv = restVertices[idx];
+                Vector2 ruv = idx < restUvs.Length ? restUvs[idx] : Vector2.zero;
+
+                float absX = Mathf.Abs(rv.x);
+                float absZ = Mathf.Abs(rv.z);
+                if (absX > maxAbsX) maxAbsX = absX;
+                if (absZ > maxAbsZ) maxAbsZ = absZ;
+
+                float screenU = rv.x * invSizeX + 0.5f;
+                float v = rv.z * invSizeY + 0.5f;
+
+                float bodyScreenU = 0.5f + BodyUvOffset.x + (screenU - 0.5f) * BodyUvScale.x;
+                float bodyV = 0.5f + BodyUvOffset.y + (v - 0.5f) * BodyUvScale.y;
+                float bodyTexU = flipped ? (1f - bodyScreenU) : bodyScreenU;
+
+                float y = bodyScreenU <= bodyV
+                    ? bodyV * BackLiftTop
+                    : bodyV * (BackLiftTop - BackLiftBottomRight) + bodyScreenU * BackLiftBottomRight;
+
+                var bindPos = new Vector3(rv.x, y, rv.z);
+                BindVertices[idx] = bindPos;
+                UVs[idx] = ruv;
+                Normals[idx] = Vector3.up;
+
+                EvaluateWeights(in spec, facing, flipped, bodyTexU, bodyV, out float wLR, out float wLT, out float wRR, out float wRT);
+                float cleavGuard = facing == Rot4.South
+                    ? (0.38f + 0.62f * SoftAppendageTopology.SmootherStep(0.002f, 0.024f, Mathf.Abs(bodyTexU - 0.5f)))
+                    : 1f;
+
+                float total = wLR + wLT + wRR + wRT;
+                if (total > 1f)
+                {
+                    float inv = 1f / total;
+                    wLR *= inv;
+                    wLT *= inv;
+                    wRR *= inv;
+                    wRT *= inv;
+                    total = 1f;
+                }
+
+                float tailW = 0f;
+                if (isDragonianSide && bodyTexU < 0.442f && bodyV < 0.392f)
+                {
+                    float sTail = Mathf.Clamp01((0.442f - bodyTexU) / 0.282f);
+                    float vGate = 1f - SoftAppendageTopology.SmootherStep(0.355f, 0.388f, bodyV);
+                    tailW = SoftAppendageTopology.SmootherStep(0.06f, 0.94f, sTail) * vGate;
+                }
+                else if (isDragonianNorth && bodyV < 0.315f)
+                {
+                    float halfWidth = bodyV < 0.145f ? 0.095f : 0.056f;
+                    float uDist = Mathf.Abs(bodyTexU - 0.5f);
+                    float uGate = 1f - SoftAppendageTopology.SmootherStep(halfWidth * 0.72f, halfWidth, uDist);
+                    if (uGate > 0.001f)
+                    {
+                        float sTail = Mathf.Clamp01((0.315f - bodyV) / 0.265f);
+                        tailW = SoftAppendageTopology.SmootherStep(0.05f, 0.92f, sTail) * uGate;
+                    }
+                }
+
+                if (total > 0.00018f || tailW > 0.0002f)
+                {
+                    activeList.Add(new MihoBreastVertex(idx, bindPos, screenU, ruv.x, ruv.y, wLR, wLT, wRR, wRT, cleavGuard, tailW));
+                }
+            }
+
+            ActiveVertices = activeList.ToArray();
+            Triangles = (int[])restTriangles.Clone();
+
+            float padX = Mathf.Max(0.62f * size.x, maxAbsX + 0.14f * size.x);
+            float padZ = Mathf.Max(0.62f * size.y, maxAbsZ + 0.14f * size.y);
+            PaddedEngineBounds = new Waylith.Graphics.Meshes.MeshBounds(-padX, -0.01f, -padZ, padX, 0.02f, padZ);
+
+            BindTemplateMesh = new Mesh
+            {
+                name = $"ChestBindCF_{band}_{facing.AsInt}_{key.CrossFitMeshId}_{(flipped ? "F" : "N")}"
+            };
+            BindTemplateMesh.vertices = BindVertices;
+            BindTemplateMesh.uv = UVs;
+            BindTemplateMesh.normals = Normals;
+            BindTemplateMesh.SetTriangles(Triangles, 0, calculateBounds: true);
+            EarTailRuntimeRegistry.RegisterDynamicMeshMeta(BindTemplateMesh, Size, Flipped, SourceRestoreMesh, key.CrossFitMeshId);
         }
 
         private Vector2 BodyToNodeScreenUV(Vector2 bodyScreenUV)
@@ -593,143 +539,47 @@ namespace RatkinMihoEarTailSway
             {
                 topo = new MihoBreastTopology(key, band, facing, size, flipped, bodyUvOffset, bodyUvScale);
                 Cache[key] = topo;
+                if (PerfBenchProbe.Collecting) PerfBenchProbe.TopoCreates++;
             }
             return topo;
         }
 
-        public static MihoBreastTopology GetOrCreateForSaTexture(
+        public static MihoBreastTopology GetOrCreateCrossFit(
+            ChestBand band,
             Rot4 facing,
             Vector2 size,
             bool flipped,
-            Vector2 saUvOffset,
-            Vector2 saUvScale,
-            SaTextureContourBounds saBounds)
+            Vector2 bodyUvOffset,
+            Vector2 bodyUvScale,
+            Mesh sourceMesh,
+            int crossFitMeshId,
+            Vector3[] restVertices,
+            Vector2[] restUvs,
+            int[] restTriangles)
         {
-            MihoChestTopologyKey key = MihoChestTopologyKey.Create(
-                ChestBand.SizedApparelIsolated, facing, size, flipped, saUvOffset, saUvScale, saBounds);
-            if (!Cache.TryGetValue(key, out MihoBreastTopology topo))
+            MihoChestTopologyKey key = MihoChestTopologyKey.Create(band, facing, size, flipped, bodyUvOffset, bodyUvScale, crossFitMeshId);
+            if (!CrossFitCache.TryGetValue(key, out MihoBreastTopology topo))
             {
+                if (CrossFitCache.Count >= 512)
+                {
+                    CrossFitCache.Clear();
+                }
                 topo = new MihoBreastTopology(
-                    key, ChestBand.SizedApparelIsolated, facing, size, flipped, saUvOffset, saUvScale, saBounds);
-                Cache[key] = topo;
+                    key, band, facing, size, flipped, bodyUvOffset, bodyUvScale,
+                    sourceMesh, restVertices, restUvs, restTriangles);
+                CrossFitCache[key] = topo;
+                if (PerfBenchProbe.Collecting) PerfBenchProbe.TopoCreates++;
             }
             return topo;
-        }
-
-        private static void ResolveSaPerTexturePivotsScreenUV(
-            in SaTextureContourBounds b,
-            Rot4 facing,
-            bool flipped,
-            out Vector2 leftRootScreenUV,
-            out Vector2 rightRootScreenUV)
-        {
-            if (facing == Rot4.South)
-            {
-                float pv = b.VMax - 0.06f * b.Height;
-                float rTexU = b.UMid - 0.25f * b.Width;
-                float lTexU = b.UMid + 0.25f * b.Width;
-                rightRootScreenUV = new Vector2(flipped ? (1f - rTexU) : rTexU, pv);
-                leftRootScreenUV = new Vector2(flipped ? (1f - lTexU) : lTexU, pv);
-            }
-            else
-            {
-                float pTexU = b.UMin + 0.08f * b.Width;
-                float pScreenU = flipped ? (1f - pTexU) : pTexU;
-                float pv = b.VMax - 0.12f * b.Height;
-                leftRootScreenUV = rightRootScreenUV = new Vector2(pScreenU, pv);
-            }
-        }
-
-        /// <summary>
-        /// Per-texture root-anchored elastic weighting for isolated SA0 breast/nipple/apparel sprites.
-        /// Strictly pins top root (South) and chest-wall + upper slope (East/West) to w=0 while ramping
-        /// smoothly to w=1 at the lower/protruding hemisphere so every texture deforms elastically
-        /// rather than translating as a rigid sticker.
-        /// </summary>
-        private static void EvalSaPerTextureWeights(
-            in SaTextureContourBounds b,
-            Rot4 facing,
-            bool flipped,
-            float texU,
-            float v,
-            out float wLR,
-            out float wLT,
-            out float wRR,
-            out float wRT,
-            out float cleavGuard)
-        {
-            if (facing == Rot4.North)
-            {
-                wLR = wLT = wRR = wRT = 0f;
-                cleavGuard = 1f;
-                return;
-            }
-
-            float uMin = b.UMin;
-            float uMax = b.UMax;
-            float uMid = b.UMid;
-            float vMin = b.VMin;
-            float vMax = b.VMax;
-            float w = b.Width;
-            float h = b.Height;
-
-            if (facing == Rot4.South)
-            {
-                float vDrop = SoftAppendageTopology.SmootherStep(vMax - 0.04f * h, vMin + 0.22f * h, v);
-                float halfW = Mathf.Max(0.5f * w, 0.02f);
-                float distFromMid = Mathf.Abs(texU - uMid) / halfW;
-                float outerTopShift = (0.04f + 0.14f * Mathf.Clamp01(distFromMid - 0.55f)) * h;
-                float rootPin = SoftAppendageTopology.SmootherStep(vMax - outerTopShift, vMin + 0.20f * h, v);
-                float wTot = rootPin * (0.20f + 0.80f * vDrop);
-
-                float rightShare = SoftAppendageTopology.SmootherStep(uMid + 0.08f * halfW, uMid - 0.08f * halfW, texU);
-                float leftShare = 1f - rightShare;
-                float tipRatio = 0.20f + 0.72f * SoftAppendageTopology.SmootherStep(vMax - 0.12f * h, vMin + 0.05f * h, v);
-
-                wRR = wTot * rightShare * (1f - tipRatio);
-                wRT = wTot * rightShare * tipRatio;
-                wLR = wTot * leftShare * (1f - tipRatio);
-                wLT = wTot * leftShare * tipRatio;
-                if (flipped)
-                {
-                    (wLR, wRR) = (wRR, wLR);
-                    (wLT, wRT) = (wRT, wLT);
-                }
-                cleavGuard = 0.45f + 0.55f * SoftAppendageTopology.SmootherStep(0f, 0.25f, distFromMid);
-                return;
-            }
-
-            // East / West (in unflipped East texture UV space: uMin = chest wall pinned w=0, uMax = protruding tip w=1)
-            float uProj = SoftAppendageTopology.SmootherStep(uMin + 0.06f * w, uMin + 0.72f * w, texU);
-            float sideVDrop = SoftAppendageTopology.SmootherStep(vMax - 0.04f * h, vMin + 0.24f * h, v);
-            float sideTot = uProj * (0.18f + 0.82f * sideVDrop);
-            float sideTip = 0.20f + 0.75f
-                * SoftAppendageTopology.SmootherStep(uMin + 0.15f * w, uMax - 0.08f * w, texU)
-                * SoftAppendageTopology.SmootherStep(vMax - 0.10f * h, vMin + 0.10f * h, v);
-            float sRoot = sideTot * (1f - sideTip);
-            float sTip = sideTot * sideTip;
-            cleavGuard = 1f;
-            if (facing == Rot4.East)
-            {
-                wRR = sRoot * 0.82f;
-                wRT = sTip * 0.82f;
-                wLR = sRoot * 0.18f;
-                wLT = sTip * 0.18f;
-            }
-            else
-            {
-                wLR = sRoot * 0.82f;
-                wLT = sTip * 0.82f;
-                wRR = sRoot * 0.18f;
-                wRT = sTip * 0.18f;
-            }
         }
 
         public Mesh CreateDynamicMeshInstance(int pawnId, int slotIndex)
         {
             var mesh = new Mesh
             {
-                name = $"ChestDyn_{pawnId}_{Key.Band}_{Key.FacingInt}_{slotIndex}"
+                name = Key.CrossFitMeshId != 0
+                    ? $"ChestDynCF_{pawnId}_{Key.Band}_{Key.FacingInt}_{Key.CrossFitMeshId}_{slotIndex}"
+                    : $"ChestDyn_{pawnId}_{Key.Band}_{Key.FacingInt}_{slotIndex}"
             };
             mesh.MarkDynamic();
             mesh.vertices = BindVertices;
@@ -737,7 +587,7 @@ namespace RatkinMihoEarTailSway
             mesh.normals = Normals;
             mesh.SetTriangles(Triangles, 0, calculateBounds: false);
             mesh.EngineMesh.Bounds = PaddedEngineBounds;
-            EarTailRuntimeRegistry.RegisterDynamicMeshMeta(mesh, Size, Flipped);
+            EarTailRuntimeRegistry.RegisterDynamicMeshMeta(mesh, Size, Flipped, SourceRestoreMesh, Key.CrossFitMeshId);
             return mesh;
         }
 

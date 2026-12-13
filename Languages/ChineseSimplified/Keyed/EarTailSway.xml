@@ -47,4 +47,131 @@
   <EarTailSway_RacePopup_PartGloballyOff>{0}幅度（已全局关闭）</EarTailSway_RacePopup_PartGloballyOff>
   <EarTailSway_RacePopup_Reset>恢复默认</EarTailSway_RacePopup_Reset>
   <EarTailSway_RacePopup_Confirm>确定</EarTailSway_RacePopup_Confirm>
+
+  <EarTailSway_OpenCalibrator>身形 / 附肢标定工作台</EarTailSway_OpenCalibrator>
+  <EarTailSway_OpenCalibratorDesc>打开可视化标定工作台，拖拽调整任意种族或身形的胸部 UV 包络与耳/尾/羽翼轴心，并支持热生效或一键导出 XML 补丁。</EarTailSway_OpenCalibratorDesc>
+  <EarTailSway_Calib_Title>身形与附肢标定工作台</EarTailSway_Calib_Title>
+  <EarTailSway_Calib_TabChest>胸部包络标定</EarTailSway_Calib_TabChest>
+  <EarTailSway_Calib_TabAppendage>附肢轴心标定</EarTailSway_Calib_TabAppendage>
+  <EarTailSway_Calib_PickSelected>拾取选中角色</EarTailSway_Calib_PickSelected>
+  <EarTailSway_Calib_NoPawnSelected>当前未选中任何类人角色，已保持当前种族选择。</EarTailSway_Calib_NoPawnSelected>
+  <EarTailSway_Calib_PickedPawn>已拾取角色 {0}（种族：{1}）</EarTailSway_Calib_PickedPawn>
+  <EarTailSway_Calib_SelectRace>选择种族</EarTailSway_Calib_SelectRace>
+  <EarTailSway_Calib_BodyType>体型</EarTailSway_Calib_BodyType>
+  <EarTailSway_Calib_NoAppendageFound>未自动扫描到附肢（可手动填写关键词）</EarTailSway_Calib_NoAppendageFound>
+  <EarTailSway_Calib_AnimatePreview>动态预览</EarTailSway_Calib_AnimatePreview>
+  <EarTailSway_Calib_NoTexture>当前视角无可用贴图（仍可微调数值）</EarTailSway_Calib_NoTexture>
+  <EarTailSway_Calib_ChestCanvasHint>左键直接拖拽绿框四边或红点中心（青点为轴心）</EarTailSway_Calib_ChestCanvasHint>
+  <EarTailSway_Calib_AppendageCanvasHint>左键拖拽青点（根部轴心）与橙点（末端尖点）</EarTailSway_Calib_AppendageCanvasHint>
+  <EarTailSway_Calib_EnableRule>启用该补丁配置</EarTailSway_Calib_EnableRule>
+  <EarTailSway_Calib_ManualPivot>手动覆盖轴心坐标</EarTailSway_Calib_ManualPivot>
+  <EarTailSway_Calib_Slot>附肢槽位</EarTailSway_Calib_Slot>
+  <EarTailSway_Calib_DualSymmetric>左右对称镜像（单图双耳 / 双翼）</EarTailSway_Calib_DualSymmetric>
+  <EarTailSway_Calib_FacingEnabled>该朝向启用摆动</EarTailSway_Calib_FacingEnabled>
+  <EarTailSway_Calib_MirrorU>水平镜像 U</EarTailSway_Calib_MirrorU>
+  <EarTailSway_Calib_SaveApply>保存并立即生效</EarTailSway_Calib_SaveApply>
+  <EarTailSway_Calib_CopyXml>复制 XML 补丁</EarTailSway_Calib_CopyXml>
+  <EarTailSway_Calib_ExportXml>导出 XML 文件</EarTailSway_Calib_ExportXml>
+  <EarTailSway_Calib_ResetTarget>恢复默认</EarTailSway_Calib_ResetTarget>
+  <EarTailSway_Calib_CopiedXml>已复制标准 XML 补丁到剪贴板。</EarTailSway_Calib_CopiedXml>
+  <EarTailSway_Calib_ExportedXml>已导出 XML 补丁至：{0}</EarTailSway_Calib_ExportedXml>
+  <EarTailSway_Calib_SavedApplied>已保存标定并热重载生效！</EarTailSway_Calib_SavedApplied>
+  <EarTailSway_Calib_ResetDone>已恢复当前目标的默认配置。</EarTailSway_Calib_ResetDone>
+  <EarTailSway_Calib_NeedTexKeyword>请先选择附肢或填写 texPathContains 贴图路径关键词。</EarTailSway_Calib_NeedTexKeyword>
+  <EarTailSway_Calib_ManualAppendage>手动新增附肢规则</EarTailSway_Calib_ManualAppendage>
+  <EarTailSway_Calib_ModeUv>贴图标定 (UV)</EarTailSway_Calib_ModeUv>
+  <EarTailSway_Calib_ModeLive>实机角色预览</EarTailSway_Calib_ModeLive>
+  <EarTailSway_Calib_NeedPickedPawnForLive>请先在游戏内选中一名殖民者并点击“拾取选中角色”，即可查看实时渲染预览。</EarTailSway_Calib_NeedPickedPawnForLive>
+  <EarTailSway_Calib_ResetView>重置</EarTailSway_Calib_ResetView>
+  <EarTailSway_Calib_Grid>网格</EarTailSway_Calib_Grid>
+  <EarTailSway_Calib_Plain>纯净</EarTailSway_Calib_Plain>
+
+  <EarTailSway_Calib_FacingSouth>正面(南)</EarTailSway_Calib_FacingSouth>
+  <EarTailSway_Calib_FacingNorth>背面(北)</EarTailSway_Calib_FacingNorth>
+  <EarTailSway_Calib_FacingEast>右侧(东)</EarTailSway_Calib_FacingEast>
+  <EarTailSway_Calib_FacingWest>左侧(西)</EarTailSway_Calib_FacingWest>
+
+  <EarTailSway_Calib_Param_AmplitudeScale>晃动幅度倍率</EarTailSway_Calib_Param_AmplitudeScale>
+  <EarTailSway_Calib_Param_DampingZeta>阻尼系数（越小越弹）</EarTailSway_Calib_Param_DampingZeta>
+  <EarTailSway_Calib_Sec_SouthEnv>正面（南）胸部 UV 包络</EarTailSway_Calib_Sec_SouthEnv>
+  <EarTailSway_Calib_Param_SouthVBot>正面下缘 V</EarTailSway_Calib_Param_SouthVBot>
+  <EarTailSway_Calib_Param_SouthVCenter>正面中心 V</EarTailSway_Calib_Param_SouthVCenter>
+  <EarTailSway_Calib_Param_SouthVTop>正面上缘 V</EarTailSway_Calib_Param_SouthVTop>
+  <EarTailSway_Calib_Param_SouthUOuter>正面外侧 U</EarTailSway_Calib_Param_SouthUOuter>
+  <EarTailSway_Calib_Param_SouthUCenter>正面中心 U</EarTailSway_Calib_Param_SouthUCenter>
+  <EarTailSway_Calib_Param_SouthUInner>正面内侧 U</EarTailSway_Calib_Param_SouthUInner>
+
+  <EarTailSway_Calib_Sec_SideEnv>侧面（东/西）胸部 UV 包络</EarTailSway_Calib_Sec_SideEnv>
+  <EarTailSway_Calib_Param_SideWallU>侧面胸壁锚点 U</EarTailSway_Calib_Param_SideWallU>
+  <EarTailSway_Calib_Param_SideTipU>侧面胸尖外缘 U</EarTailSway_Calib_Param_SideTipU>
+  <EarTailSway_Calib_Param_SideVBot>侧面下缘 V</EarTailSway_Calib_Param_SideVBot>
+  <EarTailSway_Calib_Param_SideVTop>侧面上缘 V</EarTailSway_Calib_Param_SideVTop>
+  <EarTailSway_Calib_Param_SideUnderbustDrop>侧面下胸垂度</EarTailSway_Calib_Param_SideUnderbustDrop>
+  <EarTailSway_Calib_Param_SideBellyPush>侧面腹部缓冲</EarTailSway_Calib_Param_SideBellyPush>
+
+  <EarTailSway_Calib_Sec_Pivot>旋转轴心（可选手动覆盖）</EarTailSway_Calib_Sec_Pivot>
+  <EarTailSway_Calib_Param_PivotSouthU>正面轴心 U</EarTailSway_Calib_Param_PivotSouthU>
+  <EarTailSway_Calib_Param_PivotSouthV>正面轴心 V</EarTailSway_Calib_Param_PivotSouthV>
+  <EarTailSway_Calib_Param_PivotSideU>侧面轴心 U</EarTailSway_Calib_Param_PivotSideU>
+  <EarTailSway_Calib_Param_PivotSideV>侧面轴心 V</EarTailSway_Calib_Param_PivotSideV>
+
+  <EarTailSway_Calib_Param_TexKeyword>贴图路径关键词</EarTailSway_Calib_Param_TexKeyword>
+  <EarTailSway_Calib_Param_MaxRootDeg>根部最大摆角 (°)</EarTailSway_Calib_Param_MaxRootDeg>
+  <EarTailSway_Calib_Param_MaxTipDeg>末端最大摆角 (°)</EarTailSway_Calib_Param_MaxTipDeg>
+  <EarTailSway_Calib_Sec_FacingBone>朝向骨骼坐标（{0}）</EarTailSway_Calib_Sec_FacingBone>
+  <EarTailSway_Calib_Param_RootU>根部轴心 U</EarTailSway_Calib_Param_RootU>
+  <EarTailSway_Calib_Param_RootV>根部轴心 V</EarTailSway_Calib_Param_RootV>
+  <EarTailSway_Calib_Param_TipU>末端尖点 U</EarTailSway_Calib_Param_TipU>
+  <EarTailSway_Calib_Param_TipV>末端尖点 V</EarTailSway_Calib_Param_TipV>
+
+  <EarTailSway_Calib_Slot_LeftEar>左耳</EarTailSway_Calib_Slot_LeftEar>
+  <EarTailSway_Calib_Slot_RightEar>右耳</EarTailSway_Calib_Slot_RightEar>
+  <EarTailSway_Calib_Slot_Tail>尾巴</EarTailSway_Calib_Slot_Tail>
+  <EarTailSway_Calib_Slot_LeftWing>左翼</EarTailSway_Calib_Slot_LeftWing>
+  <EarTailSway_Calib_Slot_RightWing>右翼</EarTailSway_Calib_Slot_RightWing>
+  <EarTailSway_Calib_Slot_DualSymmetricEar>双侧对称耳</EarTailSway_Calib_Slot_DualSymmetricEar>
+  <EarTailSway_Calib_Slot_DualSymmetricWing>双侧对称翼</EarTailSway_Calib_Slot_DualSymmetricWing>
+
+  <EarTailSway_Calib_HelpBtn>? 使用说明</EarTailSway_Calib_HelpBtn>
+  <EarTailSway_Calib_HelpTitle>身形与附肢标定工作台 — 使用指南</EarTailSway_Calib_HelpTitle>
+  <EarTailSway_Calib_HelpGotIt>我知道了，开始标定</EarTailSway_Calib_HelpGotIt>
+
+  <EarTailSway_Calib_Help_Sec1>一、三步快速上手</EarTailSway_Calib_Help_Sec1>
+  <EarTailSway_Calib_Help_Step1Title>选目标</EarTailSway_Calib_Help_Step1Title>
+  <EarTailSway_Calib_Help_Step1Desc>左上角选种族与体型（选中殖民者后点右上角“拾取选中角色”最快）。左边点 [Body] 调胸部，点下方列表调耳朵、尾巴或翅膀。</EarTailSway_Calib_Help_Step1Desc>
+  <EarTailSway_Calib_Help_Step2Title>拖框 / 拖点</EarTailSway_Calib_Help_Step2Title>
+  <EarTailSway_Calib_Help_Step2Desc>在中间预览图直接用左键拖拽！勾选“动态预览”后贴图会实时跟着晃，一眼就能看出有没有误拉到手臂或领口。</EarTailSway_Calib_Help_Step2Desc>
+  <EarTailSway_Calib_Help_Step3Title>保存或导出</EarTailSway_Calib_Help_Step3Title>
+  <EarTailSway_Calib_Help_Step3Desc>点右下角“保存并立即生效”热重载起效；想分享补丁给他人，点“复制 XML 补丁”或“导出 XML 文件”即可。</EarTailSway_Calib_Help_Step3Desc>
+
+  <EarTailSway_Calib_Help_Sec2>二、胸部参数怎么调（大白话版）</EarTailSway_Calib_Help_Sec2>
+  <EarTailSway_Calib_Help_C1Title>绿框(正) / 蓝框(侧)</EarTailSway_Calib_Help_C1Title>
+  <EarTailSway_Calib_Help_C1Desc>允许晃动的范围。刚好把胸口包住就行，千万别框到肩膀、手臂、脖子或肚子，否则那些地方也会跟着抖。</EarTailSway_Calib_Help_C1Desc>
+  <EarTailSway_Calib_Help_C2Title>红点（正面中心）</EarTailSway_Calib_Help_C2Title>
+  <EarTailSway_Calib_Help_C2Desc>晃动最明显的顶点，放在胸口正中稍微偏下一点最自然。</EarTailSway_Calib_Help_C2Desc>
+  <EarTailSway_Calib_Help_C3Title>青点（旋转轴心）</EarTailSway_Calib_Help_C3Title>
+  <EarTailSway_Calib_Help_C3Desc>晃动时的固定支点，默认自动计算即可；只有觉得整体掉太低或翘太高时，再勾“手动覆盖轴心坐标”微调。</EarTailSway_Calib_Help_C3Desc>
+  <EarTailSway_Calib_Help_C4Title>晃动幅度倍率</EarTailSway_Calib_Help_C4Title>
+  <EarTailSway_Calib_Help_C4Desc>越大晃得越明显（默认 1.0；含蓄自然调 0.6~0.8，更明显调 1.2 左右）。</EarTailSway_Calib_Help_C4Desc>
+  <EarTailSway_Calib_Help_C5Title>阻尼系数</EarTailSway_Calib_Help_C5Title>
+  <EarTailSway_Calib_Help_C5Desc>控制停下来有多快。数值越小越像果冻多弹几下，数值越大越稳重、晃一下就停。</EarTailSway_Calib_Help_C5Desc>
+  <EarTailSway_Calib_Help_C6Title>下胸垂度 / 腹部缓冲</EarTailSway_Calib_Help_C6Title>
+  <EarTailSway_Calib_Help_C6Desc>专管侧面视角。觉得胸底下没动就调大“下胸垂度”；如果把肚子扯动了，就把蓝框往回收或减小“腹部缓冲”。</EarTailSway_Calib_Help_C6Desc>
+
+  <EarTailSway_Calib_Help_Sec3>三、耳朵 / 尾巴 / 翅膀怎么调</EarTailSway_Calib_Help_Sec3>
+  <EarTailSway_Calib_Help_A1Title>青点（根部轴心）</EarTailSway_Calib_Help_A1Title>
+  <EarTailSway_Calib_Help_A1Desc>长在头或身体上的连接点（固定不动）。猫耳放耳根，尾巴放尾根，翅膀放肩背根部。</EarTailSway_Calib_Help_A1Desc>
+  <EarTailSway_Calib_Help_A2Title>橙点（末端尖点）</EarTailSway_Calib_Help_A2Title>
+  <EarTailSway_Calib_Help_A2Desc>最外面的尖端（摆幅最大）。青点指向橙点就是这根附肢的骨架方向。</EarTailSway_Calib_Help_A2Desc>
+  <EarTailSway_Calib_Help_A3Title>根部 / 末端摆角</EarTailSway_Calib_Help_A3Title>
+  <EarTailSway_Calib_Help_A3Desc>根部角度小、末端角度大，摆起来就会有柔软自然的甩尾感。</EarTailSway_Calib_Help_A3Desc>
+  <EarTailSway_Calib_Help_A4Title>左右对称镜像</EarTailSway_Calib_Help_A4Title>
+  <EarTailSway_Calib_Help_A4Desc>当一对耳朵或翅膀画在同一张图里时勾选它，只需调一边，另一边会自动对称镜像。</EarTailSway_Calib_Help_A4Desc>
+  <EarTailSway_Calib_Help_A5Title>贴图路径关键词</EarTailSway_Calib_Help_A5Title>
+  <EarTailSway_Calib_Help_A5Desc>告诉模组哪张图套用这套参数。从左边列表点选会自动填好，一般无需手动修改。</EarTailSway_Calib_Help_A5Desc>
+
+  <EarTailSway_Calib_Help_Sec4>四、实用小技巧</EarTailSway_Calib_Help_Sec4>
+  <EarTailSway_Calib_Help_Tip1>画面太小不好拖时，用底部滑块放大预览，或直接拖右侧滑块微调数值。</EarTailSway_Calib_Help_Tip1>
+  <EarTailSway_Calib_Help_Tip2>调完切到“实机角色预览”，哪怕游戏正暂停着，也能直接看小人穿衣服时的真实晃动效果。</EarTailSway_Calib_Help_Tip2>
+  <EarTailSway_Calib_Help_Tip3>随时可点击工作台右上角“? 使用说明”重新查看本指南。</EarTailSway_Calib_Help_Tip3>
 </LanguageData>

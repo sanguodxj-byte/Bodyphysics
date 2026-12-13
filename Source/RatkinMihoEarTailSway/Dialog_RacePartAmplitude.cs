@@ -59,6 +59,14 @@ namespace RatkinMihoEarTailSway
             GUI.color = prevColor;
             y += 10f;
 
+            bool prevEnabled = raceOverride.enabled;
+            float prevOverall = raceOverride.overallScale;
+            float prevEar = raceOverride.earScale;
+            float prevTail = raceOverride.tailScale;
+            float prevWing = raceOverride.wingScale;
+            float prevAhoge = raceOverride.ahogeScale;
+            float prevChest = raceOverride.chestScale;
+
             // Race Enable Toggle
             Rect enableRect = new(inRect.x, y, w, 26f);
             Widgets.CheckboxLabeled(enableRect, "EarTailSway_RacePopup_Enabled".Translate(), ref raceOverride.enabled);
@@ -141,6 +149,17 @@ namespace RatkinMihoEarTailSway
             }
 
             GUI.color = prevColor;
+
+            if (raceOverride.enabled != prevEnabled
+                || raceOverride.overallScale != prevOverall
+                || raceOverride.earScale != prevEar
+                || raceOverride.tailScale != prevTail
+                || raceOverride.wingScale != prevWing
+                || raceOverride.ahogeScale != prevAhoge
+                || raceOverride.chestScale != prevChest)
+            {
+                settings.NotifyOverridesMutated();
+            }
 
             // Bottom Action Buttons
             const float btnH = 32f;

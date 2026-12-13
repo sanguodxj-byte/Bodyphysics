@@ -1,0 +1,187 @@
+{
+  "out_dir": "D:\\rimmod\\Bodyphysics\\GIFs\\Normal",
+  "amp_scales": {
+    "NyaronBalanced": 0.82,
+    "BoriFull": 1.00,
+    "AyaFull": 0.98
+  },
+  "parts": {
+    "Showcase_Part7_AnimeRaces": [
+      {
+        "label": "Vivi",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\Body\\Naked_Female",
+        "apparel": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Apparel\\BasicRoyalCostume_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\Heads\\HeadA",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\Hairs\\HairA",
+        "hair_tint": [0.95, 0.84, 0.45],
+        "head_off_v": 0.235,
+        "east_head_off_u": 0.005,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\BodyParts\\UpperWingL",
+          "scale": 1.0,
+          "align_head": false,
+          "south": {"root": [0.520, 0.580], "tip": [0.740, 0.720], "deg": 8.4, "dual": false},
+          "east":  {"root": [0.380, 0.580], "tip": [0.140, 0.660], "deg": 8.4, "dual": false},
+          "north": {"root": [0.480, 0.580], "tip": [0.260, 0.720], "deg": 8.4, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\BodyParts\\UpperWingR",
+          "scale": 1.0,
+          "align_head": false,
+          "south": {"root": [0.480, 0.580], "tip": [0.260, 0.720], "deg": 8.4, "dual": false},
+          "east":  {"root": [0.350, 0.580], "tip": [0.180, 0.720], "deg": 8.4, "dual": false},
+          "north": {"root": [0.520, 0.580], "tip": [0.740, 0.720], "deg": 8.4, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\3241577976\\Contents\\Textures\\Things\\Pawn\\Vivi\\BodyParts\\AntennaL",
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.620, 0.610], "tip": [0.725, 0.635], "deg": 10.5, "dual": false},
+          "east":  {"root": [0.610, 0.610], "tip": [0.700, 0.690], "deg": 10.5, "dual": false},
+          "north": {"root": [0.380, 0.670], "tip": [0.300, 0.820], "deg": 10.5, "dual": false}
+        }
+      },
+      {
+        "label": "Anty",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\Bodies\\Naked_Thin",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\Heads\\Head_Anty",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\AddonHair\\AT_hair1",
+        "hair_tint": [0.85, 0.65, 0.55],
+        "head_off_v": 0.235,
+        "east_head_off_u": 0.005,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\Tails\\ATTail",
+          "scale": 1.0,
+          "align_head": false,
+          "east":  {"root": [0.420, 0.400], "tip": [0.240, 0.280], "deg": 8.0, "dual": false},
+          "north": {"root": [0.500, 0.440], "tip": [0.500, 0.250], "deg": 8.0, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\Ear\\EarL\\Ear_L",
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.580, 0.600], "tip": [0.720, 0.430], "deg": 10.5, "dual": false},
+          "north": {"root": [0.420, 0.600], "tip": [0.280, 0.430], "deg": 10.5, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2297729625\\Cont\\Textures\\Antylike\\Ear\\EarR\\Ear_R",
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.420, 0.600], "tip": [0.280, 0.430], "deg": 10.5, "dual": false},
+          "east":  {"root": [0.580, 0.600], "tip": [0.720, 0.430], "deg": 10.5, "dual": false},
+          "north": {"root": [0.580, 0.600], "tip": [0.720, 0.430], "deg": 10.5, "dual": false}
+        }
+      },
+      {
+        "label": "Nyaron",
+        "band": "NyaronBalanced",
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Nyaron\\Bodies\\Naked_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Nyaron\\Heads\\Female_Average_Camber",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Nyaron\\Hairs\\NyaronBobcut",
+        "hair_tint": [0.92, 0.76, 0.62],
+        "head_off_v": 0.242,
+        "east_head_off_u": -0.005,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Addons\\Tails\\Tail",
+          "tint": [0.92, 0.76, 0.62],
+          "scale": 1.0,
+          "align_head": false,
+          "east":  {"root": [0.560, 0.420], "tip": [0.380, 0.640], "deg": 10.5, "dual": false},
+          "north": {"root": [0.500, 0.400], "tip": [0.500, 0.620], "deg": 10.5, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Addons\\Ears\\Cat_LeftFrontEar",
+          "tint": [0.92, 0.76, 0.62],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.600, 0.600], "tip": [0.670, 0.730], "deg": 9.8, "dual": false},
+          "north": {"root": [0.370, 0.600], "tip": [0.300, 0.700], "deg": 9.8, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\1854376306\\Contents\\Textures\\Things\\Pawn\\Addons\\Ears\\Cat_RightFrontEar",
+          "tint": [0.92, 0.76, 0.62],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.380, 0.600], "tip": [0.310, 0.730], "deg": 9.8, "dual": false},
+          "east":  {"root": [0.450, 0.600], "tip": [0.450, 0.700], "deg": 9.8, "dual": false},
+          "north": {"root": [0.620, 0.600], "tip": [0.690, 0.700], "deg": 9.8, "dual": false}
+        }
+      },
+      {
+        "label": "Bori",
+        "band": "BoriFull",
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Sheep\\Bodies\\Naked_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Dog\\Heads\\Female_Dog1",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Sheep\\Hairs\\SPhair_A",
+        "hair_tint": [0.88, 0.80, 0.72],
+        "head_off_v": 0.242,
+        "east_head_off_u": -0.005,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Addons\\Tails\\DogTail",
+          "tint": [0.88, 0.80, 0.72],
+          "scale": 1.0,
+          "align_head": false,
+          "east":  {"root": [0.340, 0.340], "tip": [0.220, 0.440], "deg": 9.8, "dual": false},
+          "north": {"root": [0.500, 0.380], "tip": [0.500, 0.260], "deg": 9.8, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Addons\\Ears\\Bori_EarLeft",
+          "tint": [0.88, 0.80, 0.72],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.580, 0.580], "tip": [0.620, 0.700], "deg": 9.5, "dual": false},
+          "north": {"root": [0.420, 0.580], "tip": [0.380, 0.700], "deg": 9.5, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2819992651\\Contents\\Textures\\Things\\Pawn\\Addons\\Ears\\Bori_EarRight",
+          "tint": [0.88, 0.80, 0.72],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.420, 0.580], "tip": [0.380, 0.700], "deg": 9.5, "dual": false},
+          "east":  {"root": [0.480, 0.580], "tip": [0.480, 0.720], "deg": 9.5, "dual": false},
+          "north": {"root": [0.580, 0.580], "tip": [0.620, 0.700], "deg": 9.5, "dual": false}
+        }
+      },
+      {
+        "label": "AyaNearmare",
+        "band": "AyaFull",
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2198830432\\Textures\\HAR_NM\\Bodies\\Naked_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2198830432\\Textures\\HAR_NM\\Heads\\A\\NM_H_a",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2198830432\\Textures\\HAR_NM\\Hairs\\HAR_NM_Hair_1",
+        "hair_tint": [0.84, 0.72, 0.92],
+        "head_off_v": 0.238,
+        "east_head_off_u": 0.000,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2198830432\\Textures\\HAR_NM\\body_P\\Wing\\NMWing1",
+          "scale": 1.15,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.390, 0.550], "tip": [0.140, 0.380], "deg": 7.0, "dual": true},
+          "east":  {"root": [0.390, 0.550], "tip": [0.140, 0.380], "deg": 7.0, "dual": false},
+          "north": {"root": [0.390, 0.550], "tip": [0.140, 0.380], "deg": 7.0, "dual": true}
+        }
+      },
+      {
+        "label": "AyaLittluna",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2569091688\\Textures\\HAR_LL\\Bodies\\Naked_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2569091688\\Textures\\HAR_LL\\Heads\\A\\LL_H_a",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2569091688\\Textures\\HAR_LL\\Hairs\\HAR_LL_Hair_1",
+        "hair_tint": [0.86, 0.90, 0.96],
+        "head_off_v": 0.238,
+        "east_head_off_u": 0.000,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2569091688\\Textures\\HAR_LL\\body_P\\Wing\\LLWing",
+          "scale": 1.15,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.420, 0.540], "tip": [0.160, 0.780], "deg": 7.2, "dual": true},
+          "east":  {"root": [0.420, 0.540], "tip": [0.200, 0.800], "deg": 7.2, "dual": false},
+          "north": {"root": [0.420, 0.540], "tip": [0.160, 0.780], "deg": 7.2, "dual": true}
+        }
+      }
+    ]
+  }
+}

@@ -18,11 +18,11 @@ namespace RatkinMihoEarTailSway
             AccessTools.Field(typeof(MeshPool), "meshMetaData");
 
         private static Dictionary<Mesh, MeshPool.MeshMetaData> cachedMeshMetaDict;
-        private static readonly Dictionary<Mesh, (Vector2 size, bool flipped)> MeshMetaFastCache =
+        private static readonly Dictionary<Mesh, (Vector2 size, bool flipped, bool isForeignModified)> MeshMetaFastCache =
             new(256, RefEqComparer<Mesh>.Instance);
         private static AppendageKind[] kindScratch = new AppendageKind[64];
+        private static int[] customRigScratch = new int[64];
         private static bool[] saBreastScratch = new bool[64];
-        private static byte[] saPriorityScratch = new byte[64];
         private static readonly Dictionary<PointerPairKey, bool> TorsoAddonCache = new(256);
 
         private sealed class NoOpLayoutEntry
@@ -42,43 +42,154 @@ namespace RatkinMihoEarTailSway
         private static bool cachedHasViewRect;
         private static bool cachedIsPaused;
         private static int cachedLodStep = 1; // 1=60Hz, 2=30Hz, 4=15Hz, 0=Dormant (very high strategic zoom)
+        private static int activePawnsThisFrame;
+        private static int activePawnsPrevFrame;
+
+        public static void ClearNoOpCache()
+        {
+            NoOpPawnCache.Clear();
+        }
+
+        private struct SwapRestoreEntry
+        {
+            public int Index;
+            public PawnRenderNode Node;
+            public Mesh PreSwapMesh;
+            public Mesh ReplacedMesh;
+        }
+
+        private sealed class DrawRestoreScope
+        {
+            public List<PawnGraphicDrawRequest> Requests;
+            public SwapRestoreEntry[] Entries = new SwapRestoreEntry[16];
+            public int Count;
+            public bool InUse;
+
+            public void Record(int index, PawnRenderNode node, Mesh preSwapMesh, Mesh replacedMesh)
+            {
+                if (Count >= Entries.Length)
+                {
+                    Array.Resize(ref Entries, Entries.Length * 2);
+                }
+                Entries[Count++] = new SwapRestoreEntry
+                {
+                    Index = index,
+                    Node = node,
+                    PreSwapMesh = preSwapMesh,
+                    ReplacedMesh = replacedMesh
+                };
+            }
+        }
+
+        private static readonly DrawRestoreScope[] RestoreScopePool = new DrawRestoreScope[4];
+        private static int restorePoolDepth;
+
+        private static DrawRestoreScope AcquireRestoreScope(List<PawnGraphicDrawRequest> requests)
+        {
+            int idx = restorePoolDepth++;
+            DrawRestoreScope scope;
+            if (idx < RestoreScopePool.Length)
+            {
+                scope = RestoreScopePool[idx] ??= new DrawRestoreScope();
+            }
+            else
+            {
+                scope = new DrawRestoreScope();
+            }
+            scope.Requests = requests;
+            scope.Count = 0;
+            scope.InUse = true;
+            return scope;
+        }
+
+        private static void ReleaseAndRestoreScope(DrawRestoreScope scope)
+        {
+            if (scope == null || !scope.InUse)
+            {
+                return;
+            }
+
+            List<PawnGraphicDrawRequest> requests = scope.Requests;
+            if (requests != null)
+            {
+                int reqCount = requests.Count;
+                for (int i = 0; i < scope.Count; i++)
+                {
+                    ref readonly SwapRestoreEntry e = ref scope.Entries[i];
+                    if (e.Index >= 0 && e.Index < reqCount)
+                    {
+                        PawnGraphicDrawRequest cur = requests[e.Index];
+                        if (ReferenceEquals(cur.node, e.Node) && ReferenceEquals(cur.mesh, e.ReplacedMesh))
+                        {
+                            requests[e.Index] = new PawnGraphicDrawRequest(cur.node, e.PreSwapMesh, cur.material)
+                            {
+                                preDrawnComputedMatrix = cur.preDrawnComputedMatrix
+                            };
+                        }
+                    }
+                }
+            }
+
+            scope.Count = 0;
+            scope.Requests = null;
+            scope.InUse = false;
+            if (restorePoolDepth > 0)
+            {
+                restorePoolDepth--;
+            }
+        }
 
         [HarmonyPatch(typeof(PawnRenderTree), nameof(PawnRenderTree.Draw))]
         [HarmonyPrefix]
-        public static void Draw_Prefix(PawnRenderTree __instance, PawnDrawParms parms)
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter("local.labormotion")]
+        public static void Draw_Prefix(PawnRenderTree __instance, PawnDrawParms parms, out object __state)
         {
+            __state = null;
             if (!PerfBenchProbe.Collecting)
             {
-                DrawPrefixCore(__instance, parms);
+                __state = DrawPrefixCore(__instance, parms);
                 return;
             }
 
             long a0 = GC.GetAllocatedBytesForCurrentThread();
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            DrawPrefixCore(__instance, parms);
+            __state = DrawPrefixCore(__instance, parms);
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             long a1 = GC.GetAllocatedBytesForCurrentThread();
             PerfBenchProbe.RecordCall(t1 - t0, a1 - a0);
         }
 
-        private static void DrawPrefixCore(PawnRenderTree __instance, PawnDrawParms parms)
+        [HarmonyPatch(typeof(PawnRenderTree), nameof(PawnRenderTree.Draw))]
+        [HarmonyFinalizer]
+        [HarmonyPriority(Priority.First)]
+        public static Exception Draw_Finalizer(Exception __exception, object __state)
+        {
+            if (__state is DrawRestoreScope scope)
+            {
+                ReleaseAndRestoreScope(scope);
+            }
+            return __exception;
+        }
+
+        private static DrawRestoreScope DrawPrefixCore(PawnRenderTree __instance, PawnDrawParms parms)
         {
             if (!UnityData.IsInMainThread)
             {
-                return;
+                return null;
             }
 
             EarTailSwaySettings settings = EarTailSwayMod.Settings;
             if (settings == null || !settings.enabled || settings.globalAmplitude <= 0.001f)
             {
                 RestoreVanillaMeshesIfNeeded(__instance);
-                return;
+                return null;
             }
 
             Pawn pawn = __instance?.pawn;
             if (!AppendageRigCatalog.IsSupportedPawn(pawn, parms))
             {
-                return;
+                return null;
             }
 
             bool isVanillaHuman = pawn.def == ThingDefOf.Human;
@@ -86,13 +197,15 @@ namespace RatkinMihoEarTailSway
             if (!isVanillaHuman && !pawnMults.Enabled)
             {
                 RestoreVanillaMeshesIfNeeded(__instance);
-                return;
+                return null;
             }
 
             int frame = Time.frameCount;
             if (frame != cachedFrameId)
             {
                 cachedFrameId = frame;
+                activePawnsPrevFrame = activePawnsThisFrame;
+                activePawnsThisFrame = 0;
                 CameraDriver cam = Find.CameraDriver;
                 cachedHasViewRect = cam != null;
                 if (cachedHasViewRect)
@@ -116,6 +229,19 @@ namespace RatkinMihoEarTailSway
                     {
                         cachedLodStep = 1; // Close-up view: full 60 Hz
                     }
+
+                    // Crowd-aware adaptive LOD: smoothly throttle dense raids/crowds while keeping exact dt physics
+                    if (cachedLodStep > 0)
+                    {
+                        if (activePawnsPrevFrame >= 80 && cachedLodStep < 3)
+                        {
+                            cachedLodStep = 3;
+                        }
+                        else if (activePawnsPrevFrame >= 40 && cachedLodStep < 2)
+                        {
+                            cachedLodStep = 2;
+                        }
+                    }
                 }
                 else
                 {
@@ -130,11 +256,11 @@ namespace RatkinMihoEarTailSway
             {
                 if (Find.CurrentMap != pawn.Map)
                 {
-                    return;
+                    return null;
                 }
                 if (cachedHasViewRect && !cachedExpandedViewRect.Contains(pawn.Position))
                 {
-                    return;
+                    return null;
                 }
             }
 
@@ -142,13 +268,13 @@ namespace RatkinMihoEarTailSway
             if (!parms.Portrait && settings.distantViewPerformanceMode && cachedLodStep == 0)
             {
                 RestoreVanillaMeshesIfNeeded(__instance);
-                return;
+                return null;
             }
 
             List<PawnGraphicDrawRequest> requests = __instance != null ? DrawRequestsRef(__instance) : null;
             if (requests == null || requests.Count == 0)
             {
-                return;
+                return null;
             }
 
             int reqCount = requests.Count;
@@ -175,11 +301,18 @@ namespace RatkinMihoEarTailSway
                 }
                 if (matchAll)
                 {
-                    return;
+                    return null;
                 }
             }
 
-            if (isPaused && matchedExisting)
+            bool laborMotionActive = LaborMotionBridge.IsAvailable;
+            LaborMotionPoseInfo lmPose = default;
+            if (laborMotionActive)
+            {
+                LaborMotionBridge.TryGetActivePose(pawn, out lmPose);
+            }
+
+            if (isPaused && matchedExisting && !laborMotionActive)
             {
                 if (existingRt.TryApplyPausedSnapshot(
                     parms.facing,
@@ -195,11 +328,12 @@ namespace RatkinMihoEarTailSway
                     {
                         PerfBenchProbe.ActivePawnPasses++;
                     }
-                    return;
+                    return null;
                 }
             }
 
-            bool usedFastLayout = matchedExisting && existingRt.TryMatchActiveLayout(parms.facing, requests);
+            PawnEarTailRuntime.FacingLayoutCache facingLayout = null;
+            bool usedFastLayout = matchedExisting && existingRt.TryGetMatchedFacingLayout(parms.facing, parms.Portrait, requests, out facingLayout);
 
             Matrix4x4 bodyMatrix;
             int bodyReqIdx;
@@ -212,27 +346,28 @@ namespace RatkinMihoEarTailSway
 
             if (usedFastLayout)
             {
+                if (PerfBenchProbe.Collecting) PerfBenchProbe.FastLayoutHits++;
                 runtime = existingRt;
-                bodyReqIdx = runtime.ActiveBodyReqIdx;
+                bodyReqIdx = facingLayout.BodyReqIdx;
                 bodyMatrix = bodyReqIdx >= 0
                     ? requests[bodyReqIdx].preDrawnComputedMatrix
                     : Matrix4x4.TRS(pawn.DrawPos, Quaternion.identity, Vector3.one);
-                bodyMeshSize = runtime.ActiveBodyMeshSize;
-                hasAnyAppendage = runtime.ActiveHasAnyAppendage;
-                hasSaBreasts = runtime.ActiveHasSaBreasts;
-                saCupSeverity = runtime.ActiveSaCupSeverity;
-                hasResolvedChestProfile = bodyReqIdx >= 0
-                    && bodyMeshSize.x > 0.01f
-                    && RaceChestCatalog.TryResolveProfile(pawn, out chestProfile);
+                bodyMeshSize = facingLayout.BodyMeshSize;
+                hasAnyAppendage = facingLayout.HasAnyAppendage;
+                hasSaBreasts = facingLayout.HasSaBreasts;
+                saCupSeverity = facingLayout.SaCupSeverity;
+                hasResolvedChestProfile = facingLayout.HasResolvedChestProfile;
+                chestProfile = facingLayout.ChestProfile;
             }
             else
             {
+                if (PerfBenchProbe.Collecting) PerfBenchProbe.FastLayoutMisses++;
                 if (kindScratch.Length < reqCount)
                 {
                     int nextLen = Mathf.NextPowerOfTwo(reqCount);
                     kindScratch = new AppendageKind[nextLen];
+                    customRigScratch = new int[nextLen];
                     saBreastScratch = new bool[nextLen];
-                    saPriorityScratch = new byte[nextLen];
                 }
 
                 // Cold/rebuilt pass: classify every node once and locate body node before allocating runtime state!
@@ -251,14 +386,11 @@ namespace RatkinMihoEarTailSway
                     }
 
                     int sev = -1;
-                    bool isSaAp = false;
-                    bool isSaNip = false;
                     bool isSa = saAvailable
                         && req.node != null
                         && req.material != null
-                        && SizedApparelBridge.TryClassifyBreastNode(req.node, out sev, out isSaAp, out isSaNip);
+                        && SizedApparelBridge.TryClassifyBreastNode(req.node, out sev, out _, out _);
                     saBreastScratch[i] = isSa;
-                    saPriorityScratch[i] = !isSa ? (byte)0 : (!isSaAp && !isSaNip ? (byte)3 : (isSaAp && !isSaNip ? (byte)2 : (byte)1));
                     if (isSa)
                     {
                         hasSaBreasts = true;
@@ -267,13 +399,30 @@ namespace RatkinMihoEarTailSway
                             saCupSeverity = sev;
                         }
                         kindScratch[i] = AppendageKind.None;
+                        customRigScratch[i] = 0;
                         continue;
                     }
 
-                    AppendageKind kind = (req.node != null && req.material != null)
-                        ? AppendageRigCatalog.ClassifyNode(req.node, req.material)
-                        : AppendageKind.None;
+                    int customRigId = 0;
+                    AppendageKind kind = AppendageKind.None;
+                    if (req.node != null && req.material != null)
+                    {
+                        if (BodySoftPhysics.AppendagePatchRegistry.HasAnyPatches
+                            && BodySoftPhysics.AppendagePatchRegistry.TryMatchNode(pawn, req.node, req.material, out int matchedRigId, out bool patchDisabled))
+                        {
+                            if (!patchDisabled && matchedRigId > 0)
+                            {
+                                kind = AppendageKind.CustomXmlAppendage;
+                                customRigId = matchedRigId;
+                            }
+                        }
+                        else
+                        {
+                            kind = AppendageRigCatalog.ClassifyNode(req.node, req.material);
+                        }
+                    }
                     kindScratch[i] = kind;
+                    customRigScratch[i] = customRigId;
                     if (kind != AppendageKind.None)
                     {
                         hasAnyAppendage = true;
@@ -282,18 +431,20 @@ namespace RatkinMihoEarTailSway
 
                 hasResolvedChestProfile = bodyReqIdx >= 0
                                           && RaceChestCatalog.TryResolveProfile(pawn, out chestProfile)
-                                          && TryGetMeshMetaDataSafe(requests[bodyReqIdx].mesh, out bodyMeshSize, out _);
-            }
+                                          && TryGetMeshMetaDataSafe(__instance, bodyReqIdx, requests[bodyReqIdx].mesh, out bodyMeshSize, out _);
 
-            // When Sized Apparel (SA0/SAR) breast/nipple layers are active on this pawn:
-            // suppress base-body chest deformation (preventing side-view double-chest ghosting)
-            // and drive the SA0 isolated breast/nipple/apparel layers directly with cup-scaled physics.
-            if (hasSaBreasts && pawn.DevelopmentalStage == DevelopmentalStage.Adult && !pawn.IsGhoul)
-            {
-                SizedApparelBridge.ResolvePhysicsForCupSeverity(saCupSeverity, out float saAmp, out float saZeta);
-                bool bakedTail = hasResolvedChestProfile && chestProfile.HasBakedSideTail;
-                chestProfile = new RaceChestProfile(ChestBand.SizedApparelIsolated, saAmp, saZeta, hasBakedSideTail: bakedTail);
-                hasResolvedChestProfile = chestProfile.Enabled || bakedTail;
+                if (hasSaBreasts && bodyReqIdx >= 0)
+                {
+                    if (bodyMeshSize.x <= 0.01f)
+                    {
+                        TryGetMeshMetaDataSafe(__instance, bodyReqIdx, requests[bodyReqIdx].mesh, out bodyMeshSize, out _);
+                    }
+                    if (bodyMeshSize.x > 0.01f)
+                    {
+                        bool bakedTail = hasResolvedChestProfile && chestProfile.HasBakedSideTail;
+                        hasResolvedChestProfile = RaceChestCatalog.TryResolveSaProfile(pawn, saCupSeverity, bakedTail, out chestProfile);
+                    }
+                }
             }
 
             Matrix4x4 bodyInvMatrix = Matrix4x4.identity;
@@ -307,7 +458,7 @@ namespace RatkinMihoEarTailSway
                                                && pawnMults.Enabled
                                                && pawnMults.TailMult > 0.001f;
             bool applyChestNodePass = chestPhysicsActive || applyDragonianBakedTailOnly;
-            if (applyChestNodePass)
+            if (!usedFastLayout && applyChestNodePass)
             {
                 bodyInvMatrix = bodyMatrix.inverse;
             }
@@ -349,21 +500,21 @@ namespace RatkinMihoEarTailSway
                 else
                 {
                     // Check cached deform indices cleanly if previously deformed
-                    for (int di = 0; di < runtime.DeformIndexCount; di++)
+                    for (int di = 0; di < facingLayout.DeformIndexCount; di++)
                     {
-                        int idx = runtime.DeformIndices[di];
+                        int idx = facingLayout.DeformIndices[di];
                         PawnGraphicDrawRequest req = requests[idx];
                         if (req.mesh != null && EarTailRuntimeRegistry.HasAnyDynamicMeshes
-                            && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped))
+                            && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped, out Mesh restoreMesh))
                         {
-                            requests[idx] = new PawnGraphicDrawRequest(req.node, MeshPool.GridPlane(dynSize, dynFlipped), req.material)
+                            requests[idx] = new PawnGraphicDrawRequest(req.node, ResolveRestoreMesh(dynSize, dynFlipped, restoreMesh), req.material)
                             {
                                 preDrawnComputedMatrix = req.preDrawnComputedMatrix
                             };
                         }
                     }
                 }
-                return;
+                return null;
             }
 
             if (runtime == null)
@@ -371,6 +522,7 @@ namespace RatkinMihoEarTailSway
                 NoOpPawnCache.Remove(pawn.thingIDNumber);
                 runtime = EarTailRuntimeRegistry.GetOrCreate(pawn, frame);
             }
+            activePawnsThisFrame++;
             if (PerfBenchProbe.Collecting)
             {
                 PerfBenchProbe.ActivePawnPasses++;
@@ -378,13 +530,14 @@ namespace RatkinMihoEarTailSway
 
             if (!usedFastLayout)
             {
-                if (runtime.ActiveSlots.Length < reqCount)
+                facingLayout = runtime.GetOrCreateFacingLayout(parms.facing, parms.Portrait);
+                if (facingLayout.Slots.Length < reqCount)
                 {
-                    runtime.ActiveSlots = new PawnEarTailRuntime.CachedRequestSlot[Mathf.NextPowerOfTwo(reqCount)];
+                    facingLayout.Slots = new PawnEarTailRuntime.CachedRequestSlot[Mathf.NextPowerOfTwo(reqCount)];
                 }
-                if (runtime.DeformIndices.Length < reqCount)
+                if (facingLayout.DeformIndices.Length < reqCount)
                 {
-                    runtime.DeformIndices = new int[Mathf.NextPowerOfTwo(reqCount)];
+                    facingLayout.DeformIndices = new int[Mathf.NextPowerOfTwo(reqCount)];
                 }
 
                 int deformCnt = 0;
@@ -397,58 +550,116 @@ namespace RatkinMihoEarTailSway
                     bool isSaBreast = saBreastScratch[i];
                     bool isTorso = !isSaBreast && kind == AppendageKind.None && req.node != null && req.material != null && ShouldDeformTorsoNode(req.node, req.material);
 
-                    ref PawnEarTailRuntime.CachedRequestSlot slot = ref runtime.ActiveSlots[i];
+                    ref PawnEarTailRuntime.CachedRequestSlot slot = ref facingLayout.Slots[i];
                     slot.Node = req.node;
                     slot.Material = req.material;
                     slot.Kind = kind;
                     slot.IsBody = isBody;
                     slot.IsTorso = isTorso;
                     slot.IsSaBreast = isSaBreast;
-                    slot.SaNodePriority = saPriorityScratch[i];
                     slot.NormalRing = null;
                     slot.FlippedRing = null;
+                    slot.ChestRing = null;
+                    slot.SourceMesh = (req.mesh != null && EarTailRuntimeRegistry.HasAnyDynamicMeshes
+                        && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSz, out bool dynFl, out Mesh dynRestore))
+                        ? ResolveRestoreMesh(dynSz, dynFl, dynRestore)
+                        : req.mesh;
+                    slot.CrossFitSourceMesh = null;
+                    slot.CrossFitMeshId = 0;
                     slot.AlignWithHead = false;
 
                     if (kind != AppendageKind.None)
                     {
-                        if (TryGetMeshMetaDataSafe(req.mesh, out Vector2 sz, out bool fl))
+                        if (TryGetMeshMetaDataSafe(__instance, i, req.mesh, out Vector2 sz, out bool fl))
                         {
                             slot.Size = sz;
                             slot.Flipped = fl;
                             slot.AlignWithHead = HarBridge.GetNodeAlignWithHead(req.node);
-                            slot.NormalRing = runtime.GetOrCreateAppendageRing(kind, parms.facing, sz, fl);
-                            runtime.DeformIndices[deformCnt++] = i;
+                            slot.NormalRing = runtime.GetOrCreateAppendageRing(kind, parms.facing, sz, fl, customRigScratch[i]);
+                            facingLayout.DeformIndices[deformCnt++] = i;
                         }
                     }
                     else if (isSaBreast || isTorso)
                     {
-                        if (TryGetMeshMetaDataSafe(req.mesh, out Vector2 sz, out bool fl))
+                        if (TryGetMeshMetaDataSafe(__instance, i, req.mesh, out Vector2 sz, out bool fl, out Mesh cfSourceMesh, out int cfMeshId))
                         {
                             slot.Size = sz;
                             slot.Flipped = fl;
+                            slot.CrossFitSourceMesh = cfSourceMesh;
+                            slot.CrossFitMeshId = cfMeshId;
                             anyTorso = true;
-                            runtime.DeformIndices[deformCnt++] = i;
+                            if (applyChestNodePass && sz.x > 0.01f && sz.y > 0.01f)
+                            {
+                                Vector2 bodyUvOffset = Vector2.zero;
+                                Vector2 bodyUvScale = Vector2.one;
+                                bool validSpan = true;
+                                if (i != bodyReqIdx)
+                                {
+                                    Matrix4x4 rel = bodyInvMatrix * req.preDrawnComputedMatrix;
+                                    float relScaleX = Mathf.Sqrt(rel.m00 * rel.m00 + rel.m20 * rel.m20);
+                                    float relScaleZ = Mathf.Sqrt(rel.m02 * rel.m02 + rel.m22 * rel.m22);
+                                    if (laborMotionActive && lmPose.Active
+                                        && (Mathf.Abs(lmPose.Squash) > 0.005f || Mathf.Abs(lmPose.Torso) > 0.005f)
+                                        && LaborMotionBridge.IsProtectedNode(req.node))
+                                    {
+                                        // AttachmentProtection strips LaborMotion's squash/torso scale from foreign nodes (HAR BodyAddon / SA);
+                                        // cancel LaborMotion's transient body squash/torso scale so FacingLayout keeps the true relative scale.
+                                        float effSquash = parms.facing.IsHorizontal ? lmPose.Squash : lmPose.Squash * 0.55f;
+                                        float lmSx = Mathf.Clamp(1f + effSquash * 0.35f, 0.70f, 1.35f);
+                                        float lmSz = Mathf.Clamp((1f - effSquash) * (1f + lmPose.Torso), 0.70f, 1.35f);
+                                        relScaleX *= lmSx;
+                                        relScaleZ *= lmSz;
+                                    }
+                                    float spanX = sz.x * relScaleX;
+                                    float spanZ = sz.y * relScaleZ;
+                                    if (spanX < 0.20f * bodyMeshSize.x || spanZ < 0.20f * bodyMeshSize.y
+                                        || spanX > 2.50f * bodyMeshSize.x || spanZ > 2.50f * bodyMeshSize.y)
+                                    {
+                                        validSpan = false;
+                                    }
+                                    else
+                                    {
+                                        bodyUvScale = new Vector2(spanX / bodyMeshSize.x, spanZ / bodyMeshSize.y);
+                                        bodyUvOffset = new Vector2(rel.m03 / bodyMeshSize.x, rel.m23 / bodyMeshSize.y);
+                                    }
+                                }
+                                if (validSpan)
+                                {
+                                    slot.ChestRing = BuildChestRingForSlot(
+                                        runtime, chestProfile.Band, parms.facing, sz, fl, bodyUvOffset, bodyUvScale, cfSourceMesh);
+                                }
+                            }
+                            facingLayout.DeformIndices[deformCnt++] = i;
                         }
                     }
                 }
 
-                runtime.ActiveSlotCount = reqCount;
-                runtime.DeformIndexCount = deformCnt;
-                runtime.ActiveBodyReqIdx = bodyReqIdx;
-                runtime.ActiveBodyMeshSize = bodyMeshSize;
-                runtime.ActiveHasAnyAppendage = hasAnyAppendage;
-                runtime.ActiveHasSaBreasts = hasSaBreasts;
-                runtime.ActiveSaCupSeverity = saCupSeverity;
-                runtime.ActiveHasAnyTorso = anyTorso;
-                runtime.ActiveLayoutFacing = parms.facing;
-                runtime.ActiveLayoutValid = true;
+                facingLayout.SlotCount = reqCount;
+                facingLayout.DeformIndexCount = deformCnt;
+                facingLayout.BodyReqIdx = bodyReqIdx;
+                facingLayout.BodyMeshSize = bodyMeshSize;
+                facingLayout.HasAnyAppendage = hasAnyAppendage;
+                facingLayout.HasSaBreasts = hasSaBreasts;
+                facingLayout.SaCupSeverity = saCupSeverity;
+                facingLayout.HasAnyTorso = anyTorso;
+                facingLayout.HasResolvedChestProfile = hasResolvedChestProfile;
+                facingLayout.ChestProfile = chestProfile;
+                facingLayout.Valid = true;
+            }
+
+            bool isCalibLiveAnim = parms.Portrait && Dialog_BodyPhysicsCalibrator.IsLivePreviewAnimating(pawn);
+            if (isCalibLiveAnim)
+            {
+                isPaused = false;
             }
 
             int lodStep = (!parms.Portrait && settings.distantViewPerformanceMode && cachedLodStep > 1)
                 ? cachedLodStep
                 : 1;
-            bool shouldStepThisFrame = isPaused || lodStep <= 1 || (((frame + runtime.PawnId) % lodStep) == 0);
-            float effectiveDt = Time.deltaTime * lodStep;
+            bool shouldStepThisFrame = isCalibLiveAnim || isPaused || lodStep <= 1 || (((frame + runtime.PawnId) % lodStep) == 0);
+            float effectiveDt = isCalibLiveAnim
+                ? Mathf.Clamp(Time.unscaledDeltaTime, 0.008f, 0.033f)
+                : Time.deltaTime * lodStep;
 
             if (shouldStepThisFrame)
             {
@@ -456,21 +667,36 @@ namespace RatkinMihoEarTailSway
                     ? pawn.Drawer.tweener.TweenedPos
                     : new Vector3(bodyMatrix.m03, 0f, bodyMatrix.m23);
                 groundWorldPos.y = 0f;
+                float animOffsetX = bodyMatrix.m03 - groundWorldPos.x;
                 float realBodyBobZ = bodyMatrix.m23 - groundWorldPos.z;
                 float bodyWorldAngleDeg = Mathf.Atan2(-bodyMatrix.m20, bodyMatrix.m00) * Mathf.Rad2Deg;
+                float bodyScaleZ = Mathf.Sqrt(bodyMatrix.m02 * bodyMatrix.m02 + bodyMatrix.m22 * bodyMatrix.m22);
 
-                if ((hasAnyAppendage || (hasResolvedChestProfile && chestProfile.HasBakedSideTail)) && runtime.LastSimulatedFrame != frame)
+                if (isCalibLiveAnim)
+                {
+                    float simT = Time.realtimeSinceStartup;
+                    float simBob = Mathf.Sin(simT * 7.5f) * 0.048f;
+                    float simSwayX = Mathf.Sin(simT * 3.75f) * 0.036f;
+                    groundWorldPos.x += simSwayX;
+                    realBodyBobZ += simBob;
+                    bodyMatrix.m23 += simBob;
+                    bodyWorldAngleDeg += Mathf.Sin(simT * 3.75f) * 4.5f;
+                }
+
+                if ((hasAnyAppendage || (hasResolvedChestProfile && chestProfile.HasBakedSideTail)) && (runtime.LastSimulatedFrame != frame || isCalibLiveAnim))
                 {
                     runtime.LastSimulatedFrame = frame;
-                    runtime.Solver.StepOnMainThread(pawn, groundWorldPos, realBodyBobZ, bodyWorldAngleDeg, parms.facing, effectiveDt, settings);
+                    runtime.Solver.StepOnMainThread(pawn, groundWorldPos, realBodyBobZ, bodyWorldAngleDeg, parms.facing, effectiveDt, settings, animOffsetX);
                 }
 
                 if (chestPhysicsActive)
                 {
-                    if (runtime.LastChestSimulatedFrame != frame)
+                    if (runtime.LastChestSimulatedFrame != frame || isCalibLiveAnim)
                     {
                         runtime.LastChestSimulatedFrame = frame;
-                        runtime.ChestSolver.StepOnMainThread(pawn, in chestProfile, groundWorldPos, bodyMatrix, parms.facing, effectiveDt, settings, in pawnMults);
+                        runtime.ChestSolver.StepOnMainThread(
+                            pawn, in chestProfile, groundWorldPos, bodyMatrix, parms.facing, effectiveDt, settings, in pawnMults,
+                            new Vector2(animOffsetX, realBodyBobZ), bodyWorldAngleDeg, bodyScaleZ);
                     }
 
                     // If rigid torso armor locked chest transmission to 0%, restore static vanilla torso/armor meshes cleanly!
@@ -509,49 +735,18 @@ namespace RatkinMihoEarTailSway
             }
 
             bool allowDeform = shouldStepThisFrame;
+            DrawRestoreScope restoreScope = laborMotionActive ? AcquireRestoreScope(requests) : null;
 
-            // Locate primary SA0 Breasts texture node (priority: Breasts body part > Breasts apparel > Nipples)
-            // and extract its independent per-texture contour bounds (zero shared/generic SA0 parameters!).
-            int saRefIdx = -1;
-            byte bestSaPrio = 0;
-            Matrix4x4 saRefInvMatrix = bodyInvMatrix;
-            Vector2 saRefSize = bodyMeshSize;
-            SaTextureContourBounds saRefBounds = default;
-            if (hasSaBreasts && chestPhysicsActive)
+            for (int di = 0; di < facingLayout.DeformIndexCount; di++)
             {
-                for (int di = 0; di < runtime.DeformIndexCount; di++)
-                {
-                    int idx = runtime.DeformIndices[di];
-                    ref readonly PawnEarTailRuntime.CachedRequestSlot s = ref runtime.ActiveSlots[idx];
-                    if (s.IsSaBreast && s.Size.x > 0.01f && s.Size.y > 0.01f && s.SaNodePriority > bestSaPrio)
-                    {
-                        Texture tex = requests[idx].material?.mainTexture;
-                        if (tex != null && SaTextureBoundsCatalog.TryGetOrExtract(tex, out SaTextureContourBounds b))
-                        {
-                            bestSaPrio = s.SaNodePriority;
-                            saRefIdx = idx;
-                            saRefInvMatrix = requests[idx].preDrawnComputedMatrix.inverse;
-                            saRefSize = s.Size;
-                            saRefBounds = b;
-                            if (bestSaPrio >= 3)
-                            {
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            for (int di = 0; di < runtime.DeformIndexCount; di++)
-            {
-                int i = runtime.DeformIndices[di];
+                int i = facingLayout.DeformIndices[di];
                 PawnGraphicDrawRequest req = requests[i];
                 if (req.mesh == null || req.material == null || req.node == null)
                 {
                     continue;
                 }
 
-                ref PawnEarTailRuntime.CachedRequestSlot slot = ref runtime.ActiveSlots[i];
+                ref PawnEarTailRuntime.CachedRequestSlot slot = ref facingLayout.Slots[i];
 
                 // 1. Ear / Tail / Wing / Gill / Antenna / Fin / Ahoge soft-chain deformation
                 if (slot.Kind != AppendageKind.None)
@@ -566,8 +761,8 @@ namespace RatkinMihoEarTailSway
                         ring = slot.NormalRing;
                     }
 
-                    ResolvedPawnPhysicsMultipliers nodeMults = isVanillaHuman
-                        ? settings.ResolveMultipliersForPawn(pawn, slot.Kind)
+                    ResolvedPawnPhysicsMultipliers nodeMults = (isVanillaHuman || req.node.gene != null || req.node.hediff != null)
+                        ? settings.ResolveMultipliersForPawn(pawn, slot.Kind, req.node)
                         : pawnMults;
 
                     Mesh deformed = runtime.EvaluateCachedRingMesh(ring, frame, in nodeMults, allowDeform);
@@ -579,6 +774,7 @@ namespace RatkinMihoEarTailSway
                         }
                         if (!ReferenceEquals(deformed, req.mesh))
                         {
+                            restoreScope?.Record(i, req.node, req.mesh, deformed);
                             requests[i] = new PawnGraphicDrawRequest(req.node, deformed, req.material)
                             {
                                 preDrawnComputedMatrix = req.preDrawnComputedMatrix
@@ -588,18 +784,18 @@ namespace RatkinMihoEarTailSway
                     continue;
                 }
 
-                // 2. Proportioned Adult Female Soft-Body Chest Deformation (or instant vanilla mesh restore when globally disabled!)
+                // 2. Proportioned Adult Female Soft-Body Chest Deformation (or instant vanilla/CrossFit mesh restore when globally disabled!)
                 if (!applyChestNodePass)
                 {
                     if (EarTailRuntimeRegistry.HasAnyDynamicMeshes
-                        && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped))
+                        && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped, out Mesh restoreMesh))
                     {
-                        Mesh vanillaPlane = MeshPool.GridPlane(dynSize, dynFlipped);
+                        Mesh restoredPlane = ResolveRestoreMesh(dynSize, dynFlipped, restoreMesh);
                         if (isPaused)
                         {
-                            runtime.SetPausedSnapshotMesh(i, vanillaPlane);
+                            runtime.SetPausedSnapshotMesh(i, restoredPlane);
                         }
-                        requests[i] = new PawnGraphicDrawRequest(req.node, vanillaPlane, req.material)
+                        requests[i] = new PawnGraphicDrawRequest(req.node, restoredPlane, req.material)
                         {
                             preDrawnComputedMatrix = req.preDrawnComputedMatrix
                         };
@@ -607,86 +803,20 @@ namespace RatkinMihoEarTailSway
                     continue;
                 }
 
-                if (slot.IsSaBreast)
+                if (slot.IsTorso || slot.IsSaBreast)
                 {
-                    if (!chestPhysicsActive || !saRefBounds.IsValid)
-                    {
-                        if (EarTailRuntimeRegistry.HasAnyDynamicMeshes
-                            && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped))
-                        {
-                            Mesh vanillaPlane = MeshPool.GridPlane(dynSize, dynFlipped);
-                            if (isPaused)
-                            {
-                                runtime.SetPausedSnapshotMesh(i, vanillaPlane);
-                            }
-                            requests[i] = new PawnGraphicDrawRequest(req.node, vanillaPlane, req.material)
-                            {
-                                preDrawnComputedMatrix = req.preDrawnComputedMatrix
-                            };
-                        }
-                        continue;
-                    }
-
-                    Vector2 saSize = slot.Size;
-                    bool saFlipped = slot.Flipped;
-                    if (saSize.x > 0.01f && saSize.y > 0.01f)
-                    {
-                        Vector2 saUvOffset = Vector2.zero;
-                        Vector2 saUvScale = Vector2.one;
-                        if (saRefIdx >= 0 && i != saRefIdx && saRefSize.x > 0.01f && saRefSize.y > 0.01f)
-                        {
-                            Matrix4x4 rel = saRefInvMatrix * req.preDrawnComputedMatrix;
-                            float relScaleX = Mathf.Sqrt(rel.m00 * rel.m00 + rel.m20 * rel.m20);
-                            float relScaleZ = Mathf.Sqrt(rel.m02 * rel.m02 + rel.m22 * rel.m22);
-                            float spanX = saSize.x * relScaleX;
-                            float spanZ = saSize.y * relScaleZ;
-                            if (spanX >= 0.45f * saRefSize.x && spanZ >= 0.45f * saRefSize.y
-                                && spanX <= 2.2f * saRefSize.x && spanZ <= 2.2f * saRefSize.y)
-                            {
-                                saUvScale = new Vector2(spanX / saRefSize.x, spanZ / saRefSize.y);
-                                saUvOffset = new Vector2(rel.m03 / saRefSize.x, rel.m23 / saRefSize.y);
-                            }
-                        }
-
-                        // Per-texture root-anchored elastic soft-body deformation (zero generic SA0 parameters,
-                        // flat y=0 to prevent layer clipping, unified SA0 reference UV space to prevent tearing).
-                        Mesh deformedSa = runtime.ResolveSaTextureChestMesh(
-                            saRefBounds, parms.facing, saSize, saFlipped, saUvOffset, saUvScale, frame, allowDeform);
-                        if (deformedSa != null)
-                        {
-                            if (isPaused)
-                            {
-                                runtime.SetPausedSnapshotMesh(i, deformedSa);
-                            }
-                            if (!ReferenceEquals(deformedSa, req.mesh))
-                            {
-                                requests[i] = new PawnGraphicDrawRequest(req.node, deformedSa, req.material)
-                                {
-                                    preDrawnComputedMatrix = req.preDrawnComputedMatrix
-                                };
-                            }
-                        }
-                    }
-                    continue;
-                }
-
-                if (slot.IsTorso)
-                {
-                    // When SA0 breasts are active, never deform the vanilla Body mesh (which uses BackLiftTop = +0.00183 Y)
-                    // so vanilla torso layers can never penetrate through SA0's 1/50-layer breast/apparel stack.
-                    bool shouldDeformThisTorsoNode = !hasSaBreasts
-                        && (chestPhysicsActive || (applyDragonianBakedTailOnly && slot.IsBody));
+                    bool shouldDeformThisTorsoNode = chestPhysicsActive || (applyDragonianBakedTailOnly && slot.IsBody);
                     if (!shouldDeformThisTorsoNode)
                     {
                         if (EarTailRuntimeRegistry.HasAnyDynamicMeshes
-                            && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped))
+                            && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 dynSize, out bool dynFlipped, out Mesh restoreMesh))
                         {
-                            Mesh vanillaPlane = MeshPool.GridPlane(dynSize, dynFlipped);
+                            Mesh restoredPlane = ResolveRestoreMesh(dynSize, dynFlipped, restoreMesh);
                             if (isPaused)
                             {
-                                runtime.SetPausedSnapshotMesh(i, vanillaPlane);
+                                runtime.SetPausedSnapshotMesh(i, restoredPlane);
                             }
-                            requests[i] = new PawnGraphicDrawRequest(req.node, vanillaPlane, req.material)
+                            requests[i] = new PawnGraphicDrawRequest(req.node, restoredPlane, req.material)
                             {
                                 preDrawnComputedMatrix = req.preDrawnComputedMatrix
                             };
@@ -694,36 +824,47 @@ namespace RatkinMihoEarTailSway
                         continue;
                     }
 
-                    Vector2 size = slot.Size;
-                    bool flipped = slot.Flipped;
-                    if (size.x > 0.01f && size.y > 0.01f)
+                    PawnEarTailRuntime.MihoChestSlotRing chestRing = slot.ChestRing;
+                    if (chestRing == null && slot.Size.x > 0.01f && slot.Size.y > 0.01f)
                     {
+                        if (bodyInvMatrix == Matrix4x4.identity && i != bodyReqIdx)
+                        {
+                            bodyInvMatrix = bodyMatrix.inverse;
+                        }
                         Vector2 bodyUvOffset = Vector2.zero;
                         Vector2 bodyUvScale = Vector2.one;
+                        bool validSpan = true;
                         if (i != bodyReqIdx)
                         {
                             Matrix4x4 rel = bodyInvMatrix * req.preDrawnComputedMatrix;
                             float relScaleX = Mathf.Sqrt(rel.m00 * rel.m00 + rel.m20 * rel.m20);
                             float relScaleZ = Mathf.Sqrt(rel.m02 * rel.m02 + rel.m22 * rel.m22);
-                            float spanX = size.x * relScaleX;
-                            float spanZ = size.y * relScaleZ;
-                            if (spanX < 0.55f * bodyMeshSize.x || spanZ < 0.55f * bodyMeshSize.y
-                                || spanX > 1.85f * bodyMeshSize.x || spanZ > 1.85f * bodyMeshSize.y)
+                            float spanX = slot.Size.x * relScaleX;
+                            float spanZ = slot.Size.y * relScaleZ;
+                            if (spanX < 0.20f * bodyMeshSize.x || spanZ < 0.20f * bodyMeshSize.y
+                                || spanX > 2.50f * bodyMeshSize.x || spanZ > 2.50f * bodyMeshSize.y)
                             {
-                                continue;
+                                validSpan = false;
                             }
-
-                            bodyUvScale = new Vector2(spanX / bodyMeshSize.x, spanZ / bodyMeshSize.y);
-                            bodyUvOffset = new Vector2(rel.m03 / bodyMeshSize.x, rel.m23 / bodyMeshSize.y);
+                            else
+                            {
+                                bodyUvScale = new Vector2(spanX / bodyMeshSize.x, spanZ / bodyMeshSize.y);
+                                bodyUvOffset = new Vector2(rel.m03 / bodyMeshSize.x, rel.m23 / bodyMeshSize.y);
+                            }
                         }
+                        if (validSpan)
+                        {
+                            chestRing = BuildChestRingForSlot(
+                                runtime, chestProfile.Band, parms.facing, slot.Size, slot.Flipped, bodyUvOffset, bodyUvScale, slot.CrossFitSourceMesh);
+                            slot.ChestRing = chestRing;
+                        }
+                    }
 
-                        ChestBand nodeBand = (hasSaBreasts && slot.IsBody && chestProfile.HasBakedSideTail)
-                            ? ChestBand.DragonianLow
-                            : (chestProfile.Band == ChestBand.DragonianLow && !slot.IsBody)
-                                ? ChestBand.DragonianApparel
-                                : chestProfile.Band;
-                        Mesh deformedChest = runtime.ResolveRaceChestMesh(
-                            nodeBand, parms.facing, size, flipped, bodyUvOffset, bodyUvScale, frame, pawnMults.TailMult, allowDeform);
+                    if (chestRing != null)
+                    {
+                        float nodeTailMult = slot.IsBody ? pawnMults.TailMult : 0f;
+                        Mesh deformedChest = runtime.EvaluateCachedChestRingMesh(
+                            chestRing, parms.facing, frame, nodeTailMult, allowDeform);
                         if (deformedChest != null)
                         {
                             if (isPaused)
@@ -732,6 +873,7 @@ namespace RatkinMihoEarTailSway
                             }
                             if (!ReferenceEquals(deformedChest, req.mesh))
                             {
+                                restoreScope?.Record(i, req.node, req.mesh, deformedChest);
                                 requests[i] = new PawnGraphicDrawRequest(req.node, deformedChest, req.material)
                                 {
                                     preDrawnComputedMatrix = req.preDrawnComputedMatrix
@@ -741,6 +883,13 @@ namespace RatkinMihoEarTailSway
                     }
                 }
             }
+
+            if (restoreScope != null && restoreScope.Count == 0)
+            {
+                ReleaseAndRestoreScope(restoreScope);
+                return null;
+            }
+            return restoreScope;
         }
 
         private static bool ShouldDeformTorsoNode(PawnRenderNode node, Material mat)
@@ -753,6 +902,13 @@ namespace RatkinMihoEarTailSway
             if (node is PawnRenderNode_Head || node is PawnRenderNode_Hair)
             {
                 return false;
+            }
+
+            // Include SA0 lower-body/genital/belly/pubic-hair & SA0 apparel overlays in the unified body/chest mesh
+            // surface so they share identical BackLift Y depth with PawnRenderNode_Body and never get Z-occluded.
+            if (SizedApparelBridge.IsSaBodyPartNode(node))
+            {
+                return true;
             }
 
             if (node is PawnRenderNode_Apparel apNode)
@@ -871,7 +1027,39 @@ namespace RatkinMihoEarTailSway
             return !string.IsNullOrEmpty(haystack) && haystack.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static void RestoreVanillaMeshesIfNeeded(PawnRenderTree tree)
+        private static PawnEarTailRuntime.MihoChestSlotRing BuildChestRingForSlot(
+            PawnEarTailRuntime runtime,
+            ChestBand band,
+            Rot4 facing,
+            Vector2 size,
+            bool flipped,
+            Vector2 bodyUvOffset,
+            Vector2 bodyUvScale,
+            Mesh crossFitSourceMesh)
+        {
+            if (crossFitSourceMesh != null
+                && CrossFitBridge.TryGetDeformedMeshInfo(
+                    crossFitSourceMesh,
+                    out int cfMeshId,
+                    out _,
+                    out _,
+                    out Vector3[] cfVerts,
+                    out Vector2[] cfUvs,
+                    out int[] cfTris)
+                && cfVerts != null
+                && cfUvs != null
+                && cfTris != null)
+            {
+                return runtime.GetOrCreateCrossFitChestRing(
+                    band, facing, size, flipped, bodyUvOffset, bodyUvScale,
+                    crossFitSourceMesh, cfMeshId, cfVerts, cfUvs, cfTris);
+            }
+
+            return runtime.GetOrCreateChestRing(
+                band, facing, size, flipped, bodyUvOffset, bodyUvScale);
+        }
+
+        internal static void RestoreVanillaMeshesIfNeeded(PawnRenderTree tree)
         {
             if (tree == null || !EarTailRuntimeRegistry.HasAnyDynamicMeshes)
             {
@@ -887,10 +1075,10 @@ namespace RatkinMihoEarTailSway
             for (int i = 0; i < requests.Count; i++)
             {
                 PawnGraphicDrawRequest req = requests[i];
-                if (req.mesh != null && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 size, out bool flipped))
+                if (req.mesh != null && EarTailRuntimeRegistry.TryGetDynamicMeshMeta(req.mesh, out Vector2 size, out bool flipped, out Mesh restoreMesh))
                 {
-                    Mesh vanillaPlane = MeshPool.GridPlane(size, flipped);
-                    requests[i] = new PawnGraphicDrawRequest(req.node, vanillaPlane, req.material)
+                    Mesh restoredPlane = ResolveRestoreMesh(size, flipped, restoreMesh);
+                    requests[i] = new PawnGraphicDrawRequest(req.node, restoredPlane, req.material)
                     {
                         preDrawnComputedMatrix = req.preDrawnComputedMatrix
                     };
@@ -898,8 +1086,71 @@ namespace RatkinMihoEarTailSway
             }
         }
 
-        private static bool TryGetMeshMetaDataSafe(Mesh mesh, out Vector2 size, out bool flipped)
+        private static Mesh ResolveRestoreMesh(Vector2 size, bool flipped, Mesh restoreMesh)
         {
+            return restoreMesh != null ? restoreMesh : GetVanillaPlaneMesh(size, flipped);
+        }
+
+        private static Mesh GetVanillaPlaneMesh(Vector2 size, bool flipped)
+        {
+            return MeshPool.GetMeshSetForSize(size).MeshAt(flipped ? Rot4.West : Rot4.South);
+        }
+
+        private static bool TryGetMeshMetaDataSafe(PawnRenderTree tree, int reqIndex, Mesh mesh, out Vector2 size, out bool flipped)
+        {
+            return TryGetMeshMetaDataSafe(tree, reqIndex, mesh, out size, out flipped, out _, out _);
+        }
+
+        private static bool TryGetMeshMetaDataSafe(
+            PawnRenderTree tree,
+            int reqIndex,
+            Mesh mesh,
+            out Vector2 size,
+            out bool flipped,
+            out Mesh crossFitSourceMesh,
+            out int crossFitMeshId)
+        {
+            Mesh candidate = mesh;
+            if (candidate != null && LaborMotionBridge.IsAvailable
+                && LaborMotionBridge.TryGetSwappedOriginalMesh(tree, reqIndex, candidate, out Mesh origMesh)
+                && origMesh != null)
+            {
+                candidate = origMesh;
+            }
+
+            if (TryGetMeshMetaDataSafe(candidate, out size, out flipped, out crossFitSourceMesh, out crossFitMeshId))
+            {
+                return true;
+            }
+
+            if (candidate != null && LaborMotionBridge.IsLaborMotionShoulderMesh(candidate))
+            {
+                Bounds b = candidate.bounds;
+                if (b.size.x > 0.01f && b.size.z > 0.01f)
+                {
+                    size = new Vector2(b.size.x, b.size.z);
+                    flipped = false;
+                    crossFitSourceMesh = null;
+                    crossFitMeshId = 0;
+                    return true;
+                }
+            }
+
+            crossFitSourceMesh = null;
+            crossFitMeshId = 0;
+            return false;
+        }
+
+        private static bool TryGetMeshMetaDataSafe(
+            Mesh mesh,
+            out Vector2 size,
+            out bool flipped,
+            out Mesh crossFitSourceMesh,
+            out int crossFitMeshId)
+        {
+            crossFitSourceMesh = null;
+            crossFitMeshId = 0;
+
             if (mesh == null)
             {
                 size = default;
@@ -907,13 +1158,32 @@ namespace RatkinMihoEarTailSway
                 return false;
             }
 
-            if (EarTailRuntimeRegistry.TryGetDynamicMeshMeta(mesh, out size, out flipped))
+            if (EarTailRuntimeRegistry.TryGetDynamicMeshMeta(mesh, out size, out flipped, out Mesh dynRestoreMesh))
             {
+                if (dynRestoreMesh != null)
+                {
+                    crossFitSourceMesh = dynRestoreMesh;
+                    EarTailRuntimeRegistry.TryGetDynamicMeshCrossFitId(mesh, out crossFitMeshId);
+                }
+                return size.x > 0.01f && size.y > 0.01f;
+            }
+
+            if (CrossFitBridge.IsAvailable
+                && CrossFitBridge.TryGetDeformedMeshInfo(mesh, out int cfId, out size, out flipped, out _, out _, out _))
+            {
+                crossFitSourceMesh = mesh;
+                crossFitMeshId = cfId;
                 return size.x > 0.01f && size.y > 0.01f;
             }
 
             if (MeshMetaFastCache.TryGetValue(mesh, out var cachedMeta))
             {
+                if (cachedMeta.isForeignModified)
+                {
+                    size = default;
+                    flipped = false;
+                    return false;
+                }
                 size = cachedMeta.size;
                 flipped = cachedMeta.flipped;
                 return size.x > 0.01f && size.y > 0.01f;
@@ -926,13 +1196,27 @@ namespace RatkinMihoEarTailSway
 
             if (cachedMeshMetaDict != null && cachedMeshMetaDict.TryGetValue(mesh, out MeshPool.MeshMetaData meta))
             {
-                size = meta.size;
-                flipped = meta.flipped;
+                Bounds b = mesh.bounds;
+                bool isForeignModified =
+                    Mathf.Abs(b.center.x) > 0.001f
+                    || Mathf.Abs(b.center.y) > 0.0001f
+                    || Mathf.Abs(b.center.z) > 0.001f
+                    || Mathf.Abs(b.size.x - meta.size.x) > 0.002f
+                    || Mathf.Abs(b.size.z - meta.size.y) > 0.002f
+                    || b.size.y > 0.0005f;
                 if (MeshMetaFastCache.Count >= 2048)
                 {
                     MeshMetaFastCache.Clear();
                 }
-                MeshMetaFastCache[mesh] = (size, flipped);
+                MeshMetaFastCache[mesh] = (meta.size, meta.flipped, isForeignModified);
+                if (isForeignModified)
+                {
+                    size = default;
+                    flipped = false;
+                    return false;
+                }
+                size = meta.size;
+                flipped = meta.flipped;
                 return size.x > 0.01f && size.y > 0.01f;
             }
 
@@ -975,7 +1259,6 @@ namespace RatkinMihoEarTailSway
             EarTailRuntimeRegistry.ClearAll();
             AppendageRigCatalog.ClearRuntimeCache();
             RaceChestCatalog.ClearRuntimeCache();
-            SaTextureBoundsCatalog.ClearRuntimeCache();
             HarmonyPatch_EarTailRenderTree.ClearTorsoCache();
         }
     }

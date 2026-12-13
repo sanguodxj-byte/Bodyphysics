@@ -3,12 +3,24 @@ GIFs/
 *.gif
 
 # Local third-party reference mods & temporary calibration artifacts
+_compat_check/
+_tutorial_video/
 _sa0_mods/
 _sa0_tmp/
 _calib_tools/sheets/
 _calib_tools/strips/
 _calib_tools/_tmp_*/
 _calib_tools/_archive_gifs/
+_calib_tools/_live_screenshots*/
+_calib_tools/_anthrosonae_static/
+_calib_tools/_human_body_static/
+_calib_tools/_sa0_static_sheets/
+_calib_tools/_sa_test/
+_calib_tools/_rw_*.log
+_calib_tools/_rw_*.txt
+_calib_tools/_live_verify_report.txt
+_calib_tools/_shot_trigger.txt
+_calib_tools/_*.png
 __pycache__/
 *.pyc
 

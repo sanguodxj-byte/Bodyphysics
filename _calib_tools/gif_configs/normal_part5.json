@@ -1,0 +1,211 @@
+{
+  "out_dir": "D:\\rimmod\\Bodyphysics\\GIFs\\Normal",
+  "existing_races": [
+    "Ratkin", "Milira", "Miho", "Axolotl", "MoeLotl", "Kiiro", "Yuran", "Rabbie",
+    "Dragonian", "Moyo", "Wolfein", "Maru", "Mincho", "Cinder", "Epona", "Mugirl",
+    "Vigil", "Korossa", "Tailin", "Koelime", "Nivarian", "Monolyn", "Kurin", "Moosesian"
+  ],
+  "amp_scales": {
+    "TailinFull": 1.06,
+    "KorossaCompact": 0.84,
+    "DragonianLow": 1.02,
+    "CinderFull": 1.04,
+    "KiiroPetite": 0.48,
+    "MihoBalanced": 0.92,
+    "MiliraNatural": 0.75,
+    "NivarianHigh": 0.92,
+    "MaruPetite": 0.52,
+    "MoyoBalanced": 0.72,
+    "WolfeinPetite": 0.56,
+    "EponaNatural": 0.84,
+    "KurinBalanced": 0.88,
+    "YuranCompact": 0.96,
+    "VigilFull": 0.86,
+    "MinchoMedium": 0.55,
+    "MinchoLarge": 0.96,
+    "SmeltedLoongFull": 0.96,
+    "RavenFull": 0.94,
+    "AyaFull": 0.98,
+    "AyaOutermFull": 1.04
+  },
+  "parts": {
+    "Showcase_Part5": [
+      {
+        "label": "SmeltedLoong",
+        "band": "SmeltedLoongFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Pawn\\Bodies\\SmeltedLoongBodyBW",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Apparel\\NY_LoongSkirtA\\NY_LoongSkirtA",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Pawn\\Heads\\BlueWhite\\SmeltedLoongHeadBW1",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Pawn\\Hairs\\NY_LoongHair01",
+        "head_off_v": 0.28,
+        "east_head_off_u": 0.0466666667,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Pawn\\BodyAttachments\\SmeltedLoongTailBW",
+          "scale": 1.0,
+          "align_head": false,
+          "south": {"root": [0.495, 0.385], "tip": [0.155, 0.445], "deg": 8.5, "dual": false},
+          "east":  {"root": [0.405, 0.445], "tip": [0.095, 0.145], "deg": 8.5, "dual": false},
+          "north": {"root": [0.505, 0.385], "tip": [0.845, 0.445], "deg": 8.5, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3578170180\\Textures\\Things\\Pawn\\BodyAttachments\\NY_PeregrineWings\\NY_PeregrineWings",
+          "scale": 1.3333333333,
+          "align_head": false,
+          "south": {"root": [0.415, 0.555], "tip": [0.055, 0.595], "deg": 6.5, "dual": true},
+          "east":  {"root": [0.415, 0.555], "tip": [0.115, 0.665], "deg": 6.5, "dual": false},
+          "north": {"root": [0.415, 0.555], "tip": [0.055, 0.595], "deg": 6.5, "dual": true}
+        }
+      },
+      {
+        "label": "Raven",
+        "band": "RavenFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Races\\Raven\\Body\\RavenBody_Female",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Items\\Apparel\\Raven\\Daily\\Clothing\\Casual\\RavenCasualA",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Textures\\Races\\Raven\\Head\\Blank\\RavenHead_Blank",
+        "face": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Textures\\Races\\Raven\\Head\\Face\\RavenFace",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Races\\Raven\\Hair\\Standard\\RavenHair_Standard1",
+        "hair_back": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Races\\Raven\\Hair\\Standard\\RavenHair_Standard_Back1",
+        "hair_scale": 1.694,
+        "body_scale": 1.1733333333,
+        "head_scale": 0.847,
+        "hair_tint": [0.28, 0.29, 0.34],
+        "head_off_v": 0.2466666667,
+        "east_head_off_u": 0.0533333333,
+        "east_head_off_v": 0.2333333333,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Races\\Raven\\Wing\\RavenWing_LayerA",
+          "scale": 1.1733333333,
+          "align_head": false,
+          "south": {"root": [0.395, 0.505], "tip": [0.165, 0.165], "deg": 6.5, "dual": true},
+          "east":  {"root": [0.440, 0.485], "tip": [0.195, 0.205], "deg": 6.5, "dual": false},
+          "north": {"root": [0.395, 0.505], "tip": [0.165, 0.165], "deg": 6.5, "dual": true}
+        },
+        "front_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3781005562\\1.6\\1.1.1\\Shared\\Textures\\Races\\Raven\\Ear\\RavenEar_Base",
+          "scale": 0.847,
+          "tint": [0.28, 0.29, 0.34],
+          "align_head": true,
+          "south": {"root": [0.372, 0.485], "tip": [0.205, 0.355], "deg": 8.0, "dual": true},
+          "east":  {"root": [0.480, 0.500], "tip": [0.402, 0.315], "deg": 8.0, "dual": false},
+          "north": {"root": [0.372, 0.485], "tip": [0.205, 0.355], "deg": 8.0, "dual": true}
+        }
+      },
+      {
+        "label": "AyaSilkiera",
+        "band": "AyaFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Bodies\\Naked_Female",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Apparels\\tops\\SK_AT_a_Female",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Heads\\A\\SK_H_a",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Hairs\\HAR_SK_Hair_1",
+        "hair_tint": [0.96, 0.86, 0.90],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\body_P\\Tail\\SKTail2",
+          "tint": [0.96, 0.86, 0.90],
+          "scale": 1.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.495, 0.420], "tip": [0.240, 0.300], "deg": 9.5, "dual": false},
+          "east":  {"root": [0.435, 0.440], "tip": [0.115, 0.675], "deg": 9.5, "dual": false},
+          "north": {"root": [0.505, 0.420], "tip": [0.760, 0.300], "deg": 9.5, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\body_P\\Ear\\SKEar1",
+          "tint": [0.96, 0.86, 0.90],
+          "scale": 1.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.445, 0.850], "tip": [0.345, 0.965], "deg": 8.5, "dual": true},
+          "east":  {"root": [0.520, 0.835], "tip": [0.435, 0.960], "deg": 8.5, "dual": false},
+          "north": {"root": [0.445, 0.850], "tip": [0.345, 0.965], "deg": 8.5, "dual": true}
+        }
+      },
+      {
+        "label": "AyaSilkiera_Vixenmalice",
+        "band": "AyaFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Bodies\\Naked_Female",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Apparels\\tops\\SK_AT_c_Female",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Heads\\A\\SK_H_c",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\Hairs\\HAR_SK_Hair_3",
+        "hair_tint": [0.94, 0.84, 0.96],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\body_P\\Tail_c\\SKTail",
+          "tint": [0.94, 0.84, 0.96],
+          "scale": 1.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.500, 0.340], "tip": [0.500, 0.910], "deg": 8.0, "dual": false},
+          "east":  {"root": [0.470, 0.430], "tip": [0.060, 0.780], "deg": 8.0, "dual": false},
+          "north": {"root": [0.500, 0.310], "tip": [0.500, 0.880], "deg": 8.0, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\2233666290\\Textures\\HAR_SK\\body_P\\Ear_c\\SKEar",
+          "tint": [0.94, 0.84, 0.96],
+          "scale": 1.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.445, 0.850], "tip": [0.345, 0.965], "deg": 8.5, "dual": true},
+          "east":  {"root": [0.520, 0.835], "tip": [0.435, 0.960], "deg": 8.5, "dual": false},
+          "north": {"root": [0.445, 0.850], "tip": [0.345, 0.965], "deg": 8.5, "dual": true}
+        }
+      },
+      {
+        "label": "AyaZoichor",
+        "band": "AyaFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\Bodies\\Naked_Female",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\Apparels\\tops\\Tops_a_Female",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\Heads\\A\\ZC_H_a",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\Hairs\\HAR_ZC_Hair_1",
+        "hair_tint": [0.88, 0.90, 0.96],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\body_P\\Wing\\Wing",
+          "scale": 2.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.445, 0.640], "tip": [0.070, 0.450], "deg": 6.5, "dual": true},
+          "east":  {"root": [0.465, 0.620], "tip": [0.065, 0.460], "deg": 6.5, "dual": false},
+          "north": {"root": [0.445, 0.640], "tip": [0.070, 0.450], "deg": 6.5, "dual": true}
+        },
+        "front_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3477749439\\Textures\\HAR_ZC\\body_P\\Horn\\Horn",
+          "scale": 2.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "rigid": true
+        }
+      },
+      {
+        "label": "AyaOuterm",
+        "band": "AyaOutermFull",
+        "body": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\Bodies\\Naked_Female",
+        "apparel": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\Apparels\\tops\\A_T_a_Female",
+        "head": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\Heads\\A\\Head_a",
+        "hair": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\Hairs\\HAR_OT_Hair_1",
+        "hair_tint": [0.92, 0.94, 0.98],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\body_P\\Wing\\OTWing",
+          "scale": 2.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "south": {"root": [0.455, 0.505], "tip": [0.265, 0.395], "deg": 7.0, "dual": true},
+          "east":  {"root": [0.485, 0.500], "tip": [0.300, 0.400], "deg": 7.0, "dual": false},
+          "north": {"root": [0.455, 0.505], "tip": [0.265, 0.395], "deg": 7.0, "dual": true}
+        },
+        "front_addon": {
+          "path": "D:\\Steam\\steamapps\\workshop\\content\\294100\\3675887482\\Textures\\HAR_OT\\body_P\\Horn\\OTHorn",
+          "scale": 2.0,
+          "align_head": true,
+          "extra_v": -0.22,
+          "rigid": true
+        }
+      }
+    ]
+  }
+}

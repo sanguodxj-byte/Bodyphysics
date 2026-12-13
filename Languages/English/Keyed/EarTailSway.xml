@@ -47,4 +47,131 @@
   <EarTailSway_RacePopup_PartGloballyOff>{0} Amplitude (Globally Off)</EarTailSway_RacePopup_PartGloballyOff>
   <EarTailSway_RacePopup_Reset>Reset</EarTailSway_RacePopup_Reset>
   <EarTailSway_RacePopup_Confirm>Confirm</EarTailSway_RacePopup_Confirm>
+
+  <EarTailSway_OpenCalibrator>Calibration Workbench</EarTailSway_OpenCalibrator>
+  <EarTailSway_OpenCalibratorDesc>Open the visual calibration workbench to drag-tune chest UV envelopes and ear/tail/wing pivots for any race, apply live, or export pure XML patches.</EarTailSway_OpenCalibratorDesc>
+  <EarTailSway_Calib_Title>Body &amp; Appendage Calibration Workbench</EarTailSway_Calib_Title>
+  <EarTailSway_Calib_TabChest>Chest Envelope</EarTailSway_Calib_TabChest>
+  <EarTailSway_Calib_TabAppendage>Appendage Rig</EarTailSway_Calib_TabAppendage>
+  <EarTailSway_Calib_PickSelected>Pick Selected Pawn</EarTailSway_Calib_PickSelected>
+  <EarTailSway_Calib_NoPawnSelected>No humanlike pawn is currently selected.</EarTailSway_Calib_NoPawnSelected>
+  <EarTailSway_Calib_PickedPawn>Picked {0} (Race: {1})</EarTailSway_Calib_PickedPawn>
+  <EarTailSway_Calib_SelectRace>Select Race</EarTailSway_Calib_SelectRace>
+  <EarTailSway_Calib_BodyType>BodyType</EarTailSway_Calib_BodyType>
+  <EarTailSway_Calib_NoAppendageFound>No appendages scanned (enter keyword manually)</EarTailSway_Calib_NoAppendageFound>
+  <EarTailSway_Calib_AnimatePreview>Animate Preview</EarTailSway_Calib_AnimatePreview>
+  <EarTailSway_Calib_NoTexture>No texture available for this facing (sliders still active)</EarTailSway_Calib_NoTexture>
+  <EarTailSway_Calib_ChestCanvasHint>Drag box edges or red center handle directly (cyan = pivot)</EarTailSway_Calib_ChestCanvasHint>
+  <EarTailSway_Calib_AppendageCanvasHint>Drag cyan root pivot and orange tip handle directly</EarTailSway_Calib_AppendageCanvasHint>
+  <EarTailSway_Calib_EnableRule>Enable this calibration rule</EarTailSway_Calib_EnableRule>
+  <EarTailSway_Calib_ManualPivot>Manual pivot override</EarTailSway_Calib_ManualPivot>
+  <EarTailSway_Calib_Slot>Appendage Slot</EarTailSway_Calib_Slot>
+  <EarTailSway_Calib_DualSymmetric>Dual symmetric (single-texture pair)</EarTailSway_Calib_DualSymmetric>
+  <EarTailSway_Calib_FacingEnabled>Enable sway on this facing</EarTailSway_Calib_FacingEnabled>
+  <EarTailSway_Calib_MirrorU>Mirror U</EarTailSway_Calib_MirrorU>
+  <EarTailSway_Calib_SaveApply>Save &amp; Apply Live</EarTailSway_Calib_SaveApply>
+  <EarTailSway_Calib_CopyXml>Copy XML Patch</EarTailSway_Calib_CopyXml>
+  <EarTailSway_Calib_ExportXml>Export XML File</EarTailSway_Calib_ExportXml>
+  <EarTailSway_Calib_ResetTarget>Reset Default</EarTailSway_Calib_ResetTarget>
+  <EarTailSway_Calib_CopiedXml>Copied XML patch to clipboard.</EarTailSway_Calib_CopiedXml>
+  <EarTailSway_Calib_ExportedXml>Exported XML patch to: {0}</EarTailSway_Calib_ExportedXml>
+  <EarTailSway_Calib_SavedApplied>Calibration saved and hot-reloaded!</EarTailSway_Calib_SavedApplied>
+  <EarTailSway_Calib_ResetDone>Restored default profile for current target.</EarTailSway_Calib_ResetDone>
+  <EarTailSway_Calib_NeedTexKeyword>Select an appendage or enter a texPathContains keyword first.</EarTailSway_Calib_NeedTexKeyword>
+  <EarTailSway_Calib_ManualAppendage>Manual Appendage Rule</EarTailSway_Calib_ManualAppendage>
+  <EarTailSway_Calib_ModeUv>UV Editor</EarTailSway_Calib_ModeUv>
+  <EarTailSway_Calib_ModeLive>Live Pawn Preview</EarTailSway_Calib_ModeLive>
+  <EarTailSway_Calib_NeedPickedPawnForLive>Pick a selected in-game colonist first to enable live pawn preview.</EarTailSway_Calib_NeedPickedPawnForLive>
+  <EarTailSway_Calib_ResetView>Reset</EarTailSway_Calib_ResetView>
+  <EarTailSway_Calib_Grid>Grid</EarTailSway_Calib_Grid>
+  <EarTailSway_Calib_Plain>Plain</EarTailSway_Calib_Plain>
+
+  <EarTailSway_Calib_FacingSouth>South</EarTailSway_Calib_FacingSouth>
+  <EarTailSway_Calib_FacingNorth>North</EarTailSway_Calib_FacingNorth>
+  <EarTailSway_Calib_FacingEast>East</EarTailSway_Calib_FacingEast>
+  <EarTailSway_Calib_FacingWest>West</EarTailSway_Calib_FacingWest>
+
+  <EarTailSway_Calib_Param_AmplitudeScale>Amplitude Scale</EarTailSway_Calib_Param_AmplitudeScale>
+  <EarTailSway_Calib_Param_DampingZeta>Damping Zeta</EarTailSway_Calib_Param_DampingZeta>
+  <EarTailSway_Calib_Sec_SouthEnv>South UV Envelope</EarTailSway_Calib_Sec_SouthEnv>
+  <EarTailSway_Calib_Param_SouthVBot>South Bottom V</EarTailSway_Calib_Param_SouthVBot>
+  <EarTailSway_Calib_Param_SouthVCenter>South Center V</EarTailSway_Calib_Param_SouthVCenter>
+  <EarTailSway_Calib_Param_SouthVTop>South Top V</EarTailSway_Calib_Param_SouthVTop>
+  <EarTailSway_Calib_Param_SouthUOuter>South Outer U</EarTailSway_Calib_Param_SouthUOuter>
+  <EarTailSway_Calib_Param_SouthUCenter>South Center U</EarTailSway_Calib_Param_SouthUCenter>
+  <EarTailSway_Calib_Param_SouthUInner>South Inner U</EarTailSway_Calib_Param_SouthUInner>
+
+  <EarTailSway_Calib_Sec_SideEnv>East / Side UV Envelope</EarTailSway_Calib_Sec_SideEnv>
+  <EarTailSway_Calib_Param_SideWallU>Side Wall Anchor U</EarTailSway_Calib_Param_SideWallU>
+  <EarTailSway_Calib_Param_SideTipU>Side Tip Outer U</EarTailSway_Calib_Param_SideTipU>
+  <EarTailSway_Calib_Param_SideVBot>Side Bottom V</EarTailSway_Calib_Param_SideVBot>
+  <EarTailSway_Calib_Param_SideVTop>Side Top V</EarTailSway_Calib_Param_SideVTop>
+  <EarTailSway_Calib_Param_SideUnderbustDrop>Side Underbust Drop</EarTailSway_Calib_Param_SideUnderbustDrop>
+  <EarTailSway_Calib_Param_SideBellyPush>Side Belly Push</EarTailSway_Calib_Param_SideBellyPush>
+
+  <EarTailSway_Calib_Sec_Pivot>Pivot (Optional Manual Override)</EarTailSway_Calib_Sec_Pivot>
+  <EarTailSway_Calib_Param_PivotSouthU>South Pivot U</EarTailSway_Calib_Param_PivotSouthU>
+  <EarTailSway_Calib_Param_PivotSouthV>South Pivot V</EarTailSway_Calib_Param_PivotSouthV>
+  <EarTailSway_Calib_Param_PivotSideU>Side Pivot U</EarTailSway_Calib_Param_PivotSideU>
+  <EarTailSway_Calib_Param_PivotSideV>Side Pivot V</EarTailSway_Calib_Param_PivotSideV>
+
+  <EarTailSway_Calib_Param_TexKeyword>Texture Keyword</EarTailSway_Calib_Param_TexKeyword>
+  <EarTailSway_Calib_Param_MaxRootDeg>Max Root Angle (°)</EarTailSway_Calib_Param_MaxRootDeg>
+  <EarTailSway_Calib_Param_MaxTipDeg>Max Tip Angle (°)</EarTailSway_Calib_Param_MaxTipDeg>
+  <EarTailSway_Calib_Sec_FacingBone>Facing Bone UV ({0})</EarTailSway_Calib_Sec_FacingBone>
+  <EarTailSway_Calib_Param_RootU>Root Pivot U</EarTailSway_Calib_Param_RootU>
+  <EarTailSway_Calib_Param_RootV>Root Pivot V</EarTailSway_Calib_Param_RootV>
+  <EarTailSway_Calib_Param_TipU>Tip Point U</EarTailSway_Calib_Param_TipU>
+  <EarTailSway_Calib_Param_TipV>Tip Point V</EarTailSway_Calib_Param_TipV>
+
+  <EarTailSway_Calib_Slot_LeftEar>Left Ear</EarTailSway_Calib_Slot_LeftEar>
+  <EarTailSway_Calib_Slot_RightEar>Right Ear</EarTailSway_Calib_Slot_RightEar>
+  <EarTailSway_Calib_Slot_Tail>Tail</EarTailSway_Calib_Slot_Tail>
+  <EarTailSway_Calib_Slot_LeftWing>Left Wing</EarTailSway_Calib_Slot_LeftWing>
+  <EarTailSway_Calib_Slot_RightWing>Right Wing</EarTailSway_Calib_Slot_RightWing>
+  <EarTailSway_Calib_Slot_DualSymmetricEar>Dual Symmetric Ears</EarTailSway_Calib_Slot_DualSymmetricEar>
+  <EarTailSway_Calib_Slot_DualSymmetricWing>Dual Symmetric Wings</EarTailSway_Calib_Slot_DualSymmetricWing>
+
+  <EarTailSway_Calib_HelpBtn>? Guide</EarTailSway_Calib_HelpBtn>
+  <EarTailSway_Calib_HelpTitle>Calibration Workbench — Quick Guide</EarTailSway_Calib_HelpTitle>
+  <EarTailSway_Calib_HelpGotIt>Got it, let's calibrate</EarTailSway_Calib_HelpGotIt>
+
+  <EarTailSway_Calib_Help_Sec1>1. Quick Start (3 Steps)</EarTailSway_Calib_Help_Sec1>
+  <EarTailSway_Calib_Help_Step1Title>Pick Target</EarTailSway_Calib_Help_Step1Title>
+  <EarTailSway_Calib_Help_Step1Desc>Choose a race and body type at top-left (or click "Pick Selected Pawn"). Click [Body] for chest, or any ear/tail/wing below.</EarTailSway_Calib_Help_Step1Desc>
+  <EarTailSway_Calib_Help_Step2Title>Drag Box / Dots</EarTailSway_Calib_Help_Step2Title>
+  <EarTailSway_Calib_Help_Step2Desc>Left-drag directly on the center canvas. With "Animate Preview" checked, the texture itself jiggles live so you spot arm/collar bleed immediately.</EarTailSway_Calib_Help_Step2Desc>
+  <EarTailSway_Calib_Help_Step3Title>Save or Export</EarTailSway_Calib_Help_Step3Title>
+  <EarTailSway_Calib_Help_Step3Desc>Click "Save &amp; Apply Live" to hot-reload immediately, or use "Copy XML Patch" / "Export XML File" to share a patch.</EarTailSway_Calib_Help_Step3Desc>
+
+  <EarTailSway_Calib_Help_Sec2>2. Chest Parameters (Plain English)</EarTailSway_Calib_Help_Sec2>
+  <EarTailSway_Calib_Help_C1Title>Green / Blue Box</EarTailSway_Calib_Help_C1Title>
+  <EarTailSway_Calib_Help_C1Desc>The allowed jiggle region. Wrap only the chest—keep shoulders, arms, neck, and belly outside so they stay solid.</EarTailSway_Calib_Help_C1Desc>
+  <EarTailSway_Calib_Help_C2Title>Red Dot (Center)</EarTailSway_Calib_Help_C2Title>
+  <EarTailSway_Calib_Help_C2Desc>Peak bounce point—usually centered slightly below mid-chest.</EarTailSway_Calib_Help_C2Desc>
+  <EarTailSway_Calib_Help_C3Title>Cyan Dot (Pivot)</EarTailSway_Calib_Help_C3Title>
+  <EarTailSway_Calib_Help_C3Desc>The anchor hinge. Auto-calculated by default; only enable "Manual pivot override" if motion droops too low or lifts too high.</EarTailSway_Calib_Help_C3Desc>
+  <EarTailSway_Calib_Help_C4Title>Amplitude Scale</EarTailSway_Calib_Help_C4Title>
+  <EarTailSway_Calib_Help_C4Desc>Overall bounce strength (1.0 default; 0.6–0.8 for subtle, ~1.2 for stronger).</EarTailSway_Calib_Help_C4Desc>
+  <EarTailSway_Calib_Help_C5Title>Damping Zeta</EarTailSway_Calib_Help_C5Title>
+  <EarTailSway_Calib_Help_C5Desc>How fast motion settles. Lower = bouncier follow-through; higher = firmer, stops quickly.</EarTailSway_Calib_Help_C5Desc>
+  <EarTailSway_Calib_Help_C6Title>Underbust / Belly</EarTailSway_Calib_Help_C6Title>
+  <EarTailSway_Calib_Help_C6Desc>Side-view tuning. Increase Underbust Drop if lower chest feels stiff; tighten the box or lower Belly Push if the stomach moves.</EarTailSway_Calib_Help_C6Desc>
+
+  <EarTailSway_Calib_Help_Sec3>3. Ears / Tails / Wings</EarTailSway_Calib_Help_Sec3>
+  <EarTailSway_Calib_Help_A1Title>Cyan Dot (Root)</EarTailSway_Calib_Help_A1Title>
+  <EarTailSway_Calib_Help_A1Desc>Where the part attaches to head/body (stays pinned). Place at ear base, tail base, or wing shoulder.</EarTailSway_Calib_Help_A1Desc>
+  <EarTailSway_Calib_Help_A2Title>Orange Dot (Tip)</EarTailSway_Calib_Help_A2Title>
+  <EarTailSway_Calib_Help_A2Desc>Outer tip with maximum sway. Cyan → Orange defines the bone direction.</EarTailSway_Calib_Help_A2Desc>
+  <EarTailSway_Calib_Help_A3Title>Root / Tip Angle</EarTailSway_Calib_Help_A3Title>
+  <EarTailSway_Calib_Help_A3Desc>Keep Root smaller and Tip larger for a natural soft whip/sway.</EarTailSway_Calib_Help_A3Desc>
+  <EarTailSway_Calib_Help_A4Title>Dual Symmetric</EarTailSway_Calib_Help_A4Title>
+  <EarTailSway_Calib_Help_A4Desc>Enable when a pair of ears/wings shares one texture—editing one side mirrors the other automatically.</EarTailSway_Calib_Help_A4Desc>
+  <EarTailSway_Calib_Help_A5Title>Texture Keyword</EarTailSway_Calib_Help_A5Title>
+  <EarTailSway_Calib_Help_A5Desc>Tells the mod which texture uses this rig. Auto-filled when picked from the left list.</EarTailSway_Calib_Help_A5Desc>
+
+  <EarTailSway_Calib_Help_Sec4>4. Handy Tips</EarTailSway_Calib_Help_Sec4>
+  <EarTailSway_Calib_Help_Tip1>Zoom in with the bottom slider for precision, or fine-tune numbers on the right panel.</EarTailSway_Calib_Help_Tip1>
+  <EarTailSway_Calib_Help_Tip2>Switch to "Live Pawn Preview" to see real in-game physics with clothes on, even while paused.</EarTailSway_Calib_Help_Tip2>
+  <EarTailSway_Calib_Help_Tip3>Re-open this guide anytime via "? Guide" in the top-right corner.</EarTailSway_Calib_Help_Tip3>
 </LanguageData>

@@ -65,6 +65,11 @@ namespace RatkinMihoEarTailSway
         public const string BiotechModKey = "ludeon.rimworld.biotech";
         public const string SmeltedLoongModKey = "ny.smeltedloong";
         public const string CindersModKey = "breadmo.cinders";
+        public const string AnthrosonaeModKey = "atk.anthrosonae";
+        public const string ReviaBiotechModKey = "fs.reviaracebiotech";
+        public const string VreSauridModKey = "vanillaracesexpanded.saurid";
+        public const string VreLycanModKey = "vanillaracesexpanded.lycanthrope";
+        public const string VreInsectorModKey = "vanillaracesexpanded.insector";
 
         private sealed class ModAccumulator
         {
@@ -83,16 +88,82 @@ namespace RatkinMihoEarTailSway
         }
 
         private static readonly Dictionary<ThingDef, string> DefToModKeyCache = new();
+        private static readonly Dictionary<Def, string> NodeDefToModKeyCache = new();
         private static List<ActiveRaceModEntry> cachedEntries;
 
         public static void InvalidateCache()
         {
             cachedEntries = null;
             DefToModKeyCache.Clear();
+            NodeDefToModKeyCache.Clear();
         }
 
-        public static string ResolveModKeyForPawn(Pawn pawn, AppendageKind kind = AppendageKind.None)
+        public static string ResolveModKeyForNode(PawnRenderNode node)
         {
+            if (node == null)
+            {
+                return string.Empty;
+            }
+
+            GeneDef geneDef = node.gene?.def;
+            if (geneDef != null)
+            {
+                if (NodeDefToModKeyCache.TryGetValue(geneDef, out string cachedGeneKey))
+                {
+                    return cachedGeneKey;
+                }
+
+                string geneKey = string.Empty;
+                ModContentPack genePack = geneDef.modContentPack;
+                if (genePack != null)
+                {
+                    geneKey = genePack.IsOfficialMod
+                        ? BiotechModKey
+                        : (!string.IsNullOrEmpty(genePack.PackageId) ? genePack.PackageId.ToLowerInvariant() : string.Empty);
+                }
+
+                if (NodeDefToModKeyCache.Count >= 1024)
+                {
+                    NodeDefToModKeyCache.Clear();
+                }
+                NodeDefToModKeyCache[geneDef] = geneKey;
+                return geneKey;
+            }
+
+            HediffDef hediffDef = node.hediff?.def;
+            if (hediffDef != null)
+            {
+                if (NodeDefToModKeyCache.TryGetValue(hediffDef, out string cachedHediffKey))
+                {
+                    return cachedHediffKey;
+                }
+
+                string hediffKey = string.Empty;
+                ModContentPack hediffPack = hediffDef.modContentPack;
+                if (hediffPack != null && !hediffPack.IsOfficialMod && !string.IsNullOrEmpty(hediffPack.PackageId))
+                {
+                    hediffKey = hediffPack.PackageId.ToLowerInvariant();
+                }
+
+                if (NodeDefToModKeyCache.Count >= 1024)
+                {
+                    NodeDefToModKeyCache.Clear();
+                }
+                NodeDefToModKeyCache[hediffDef] = hediffKey;
+                return hediffKey;
+            }
+
+            return string.Empty;
+        }
+
+        public static string ResolveModKeyForPawn(Pawn pawn, AppendageKind kind = AppendageKind.None, PawnRenderNode node = null)
+        {
+            string nodeKey = ResolveModKeyForNode(node);
+            if (!string.IsNullOrEmpty(nodeKey))
+            {
+                return nodeKey;
+            }
+
             if (pawn?.def == null)
             {
                 return string.Empty;
@@ -114,6 +185,29 @@ namespace RatkinMihoEarTailSway
                 if (kind == AppendageKind.CinderFin || kind == AppendageKind.CinderTentacle)
                 {
                     return CindersModKey;
+                }
+                if (AppendageRigCatalog.IsAnthrosonae(kind))
+                {
+                    return AnthrosonaeModKey;
+                }
+                if (kind == AppendageKind.ReviaEarLeft
+                    || kind == AppendageKind.ReviaEarRight
+                    || kind == AppendageKind.ReviaDualEar
+                    || kind == AppendageKind.ReviaTail)
+                {
+                    return ReviaBiotechModKey;
+                }
+                if (kind == AppendageKind.VreSauridFrilledEars || kind == AppendageKind.VreSauridGeckoTail)
+                {
+                    return VreSauridModKey;
+                }
+                if (kind == AppendageKind.VreLycanWolfTail)
+                {
+                    return VreLycanModKey;
+                }
+                if (kind == AppendageKind.VreInsectorAntennae)
+                {
+                    return VreInsectorModKey;
                 }
             }
 

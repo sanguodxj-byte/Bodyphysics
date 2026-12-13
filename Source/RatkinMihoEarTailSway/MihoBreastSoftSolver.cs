@@ -24,7 +24,7 @@ namespace RatkinMihoEarTailSway
             Mathf.Abs(LeftSquash) < 1e-4f &&
             Mathf.Abs(RightSquash) < 1e-4f;
 
-        public bool MatchesWithin(in MihoBreastPose other, float uvEps = 8e-5f, float angEps = 7e-4f, float squashEps = 1.2e-3f)
+        public bool MatchesWithin(in MihoBreastPose other, float uvEps = 3.5e-4f, float angEps = 2.2e-3f, float squashEps = 3.5e-3f)
         {
             float uvSq = uvEps * uvEps;
             return (LeftRootUV - other.LeftRootUV).sqrMagnitude <= uvSq
@@ -53,6 +53,10 @@ namespace RatkinMihoEarTailSway
         private bool initialized;
         private Vector3 prevGroundPos;
         private Vector3 smoothedVel;
+        private Vector2 prevAnimOffsetXZ;
+        private Vector2 smoothedAnimVelXZ;
+        private float prevBodyAngleDeg;
+        private float prevBodyScaleZ = 1f;
         private Rot4 prevFacing = Rot4.Invalid;
         private int prevStanceHash;
         private bool prevDamaged;
@@ -80,7 +84,10 @@ namespace RatkinMihoEarTailSway
             Rot4 facing,
             float rawDeltaTime,
             EarTailSwaySettings settings,
-            in ResolvedPawnPhysicsMultipliers mults)
+            in ResolvedPawnPhysicsMultipliers mults,
+            Vector2 animOffsetXZ = default,
+            float bodyWorldAngleDeg = 0f,
+            float bodyScaleZ = 1f)
         {
             if (!raceProfile.Enabled || !settings.enableMihoBreastPhysics || !mults.Enabled || mults.ChestMult <= 0.001f)
             {
@@ -122,6 +129,10 @@ namespace RatkinMihoEarTailSway
                 initialized = true;
                 prevGroundPos = groundWorldPos;
                 smoothedVel = Vector3.zero;
+                prevAnimOffsetXZ = animOffsetXZ;
+                smoothedAnimVelXZ = Vector2.zero;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
+                prevBodyScaleZ = bodyScaleZ > 0.01f ? bodyScaleZ : 1f;
                 prevFacing = facing;
                 stridePhase = (pawn.thingIDNumber * 1.6180339f % 1f) * MathF.PI * 2f;
                 return;
@@ -132,6 +143,9 @@ namespace RatkinMihoEarTailSway
             if (paused)
             {
                 prevGroundPos = groundWorldPos;
+                prevAnimOffsetXZ = animOffsetXZ;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
+                prevBodyScaleZ = bodyScaleZ > 0.01f ? bodyScaleZ : 1f;
                 prevFacing = facing;
                 return;
             }
@@ -146,6 +160,10 @@ namespace RatkinMihoEarTailSway
             if (delta.sqrMagnitude > 3.5f)
             {
                 smoothedVel = Vector3.zero;
+                prevAnimOffsetXZ = animOffsetXZ;
+                smoothedAnimVelXZ = Vector2.zero;
+                prevBodyAngleDeg = bodyWorldAngleDeg;
+                prevBodyScaleZ = bodyScaleZ > 0.01f ? bodyScaleZ : 1f;
                 prevFacing = facing;
                 return;
             }
@@ -172,6 +190,54 @@ namespace RatkinMihoEarTailSway
             float speed = smoothedVel.magnitude;
             float decelJolt = Mathf.Max(0f, speedBefore - speed) / Mathf.Max(0.002f, simDt);
             Vector2 baseInertia = new Vector2(inertiaRight * 0.13f, inertiaUp * 0.12f - decelJolt * 0.085f);
+
+            // External body-matrix animation kinematics (e.g. baolei's Animation Enhancement work/combat/dodge/dance/recoil poses
+            // that animate PawnDrawParms.matrix & Body ScaleFor in place without moving Pawn_PathFollower / TweenedPos).
+            Vector2 animDelta = animOffsetXZ - prevAnimOffsetXZ;
+            prevAnimOffsetXZ = animOffsetXZ;
+            float safeBodyScaleZ = bodyScaleZ > 0.01f ? bodyScaleZ : 1f;
+            float scaleZDelta = safeBodyScaleZ - prevBodyScaleZ;
+            prevBodyScaleZ = safeBodyScaleZ;
+            float angDelta = Mathf.DeltaAngle(prevBodyAngleDeg, bodyWorldAngleDeg);
+            prevBodyAngleDeg = bodyWorldAngleDeg;
+
+            if (animDelta.sqrMagnitude < 0.25f)
+            {
+                Vector2 instAnimVel = animDelta / Mathf.Max(0.002f, simDt);
+                Vector2 prevAnimVel = smoothedAnimVelXZ;
+                smoothedAnimVelXZ = Vector2.Lerp(smoothedAnimVelXZ, instAnimVel, 1f - Mathf.Exp(-20f * realDt));
+                Vector2 animAccel = (smoothedAnimVelXZ - prevAnimVel) / Mathf.Max(0.002f, simDt);
+
+                // Deadzone gentle standing idle breathing (~0.009 bob, ~1.1 deg lean, ~0.016 torso) while responding crisply to active motion
+                float animAccelMag = animAccel.magnitude;
+                if (animAccelMag > 0.35f)
+                {
+                    float eff = (animAccelMag - 0.35f) / animAccelMag;
+                    Vector3 animAccel3 = new Vector3(animAccel.x * eff, 0f, animAccel.y * eff);
+                    float aRight = -Vector3.Dot(animAccel3, rightAxis);
+                    float aUp = -Vector3.Dot(animAccel3, upAxis);
+                    baseInertia += new Vector2(aRight * 0.18f, aUp * 0.24f);
+                }
+
+                float angVelDeg = Mathf.Clamp(angDelta / Mathf.Max(0.002f, simDt), -360f, 360f);
+                if (Mathf.Abs(angVelDeg) > 12f)
+                {
+                    float effAng = Mathf.Sign(angVelDeg) * (Mathf.Abs(angVelDeg) - 12f);
+                    baseInertia += new Vector2(-effAng * 0.0095f, -Mathf.Abs(effAng) * 0.0042f);
+                }
+
+                float squashRate = Mathf.Clamp(scaleZDelta / Mathf.Max(0.002f, simDt), -4f, 4f);
+                if (Mathf.Abs(squashRate) > 0.08f)
+                {
+                    float effSq = Mathf.Sign(squashRate) * (Mathf.Abs(squashRate) - 0.08f);
+                    baseInertia.y -= effSq * 0.95f;
+                }
+            }
+            else
+            {
+                smoothedAnimVelXZ = Vector2.zero;
+            }
+
             if (baseInertia.magnitude > 3.2f)
             {
                 baseInertia = baseInertia.normalized * 3.2f;

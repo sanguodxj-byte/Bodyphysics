@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- =========================================================================
+       High-Subscription Humanlike Body Retexture Mods (MayRequire gated)
+       Manually calibrated against each mod's Naked_Female south/east textures.
+       Priorities (-20..-29) stay below default external user patches (0+)
+       so any third-party/user BodyPhysicsPatchDef cleanly overrides them.
+       ========================================================================= -->
+
+  <!-- ABC Body (ABC.abcBody, Workshop 2911288345) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="ABC.abcBody">
+    <defName>BodyPhysics_HumanBody_ABCBody</defName>
+    <priority>-20</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.80</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_ABCBody</presetBand>
+    <chestEnvelope>
+      <southVBot>0.442</southVBot>
+      <southVCenter>0.488</southVCenter>
+      <southVTop>0.548</southVTop>
+      <southUOuter>0.388</southUOuter>
+      <southUCenter>0.442</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.512</sideWallU>
+      <sideTipU>0.664</sideTipU>
+      <sideVBot>0.446</sideVBot>
+      <sideUnderbustDrop>0.016</sideUnderbustDrop>
+      <sideVTop>0.550</sideVTop>
+      <sideBellyPush>0.036</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- ABC Body 2 (ABC.abcBody2, Workshop 3342198659) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="ABC.abcBody2">
+    <defName>BodyPhysics_HumanBody_ABCBody2</defName>
+    <priority>-21</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.80</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_ABCBody2</presetBand>
+    <chestEnvelope>
+      <southVBot>0.410</southVBot>
+      <southVCenter>0.460</southVCenter>
+      <southVTop>0.528</southVTop>
+      <southUOuter>0.376</southUOuter>
+      <southUCenter>0.438</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.508</sideWallU>
+      <sideTipU>0.660</sideTipU>
+      <sideVBot>0.428</sideVBot>
+      <sideUnderbustDrop>0.016</sideUnderbustDrop>
+      <sideVTop>0.532</sideVTop>
+      <sideBellyPush>0.036</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Xeva Body Pack (Xeva.XevaFBpack.11, Workshop 2017782001) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="Xeva.XevaFBpack.11">
+    <defName>BodyPhysics_HumanBody_XevaBodyPack</defName>
+    <priority>-22</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.86</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_XevaBodyPack</presetBand>
+    <chestEnvelope>
+      <southVBot>0.426</southVBot>
+      <southVCenter>0.484</southVCenter>
+      <southVTop>0.546</southVTop>
+      <southUOuter>0.372</southUOuter>
+      <southUCenter>0.436</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.510</sideWallU>
+      <sideTipU>0.672</sideTipU>
+      <sideVBot>0.426</sideVBot>
+      <sideUnderbustDrop>0.022</sideUnderbustDrop>
+      <sideVTop>0.552</sideVTop>
+      <sideBellyPush>0.040</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Hooman cute (Barbariank.Hoomancute, Workshop 3271245723) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="Barbariank.Hoomancute">
+    <defName>BodyPhysics_HumanBody_HoomanCute</defName>
+    <priority>-23</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.78</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_HoomanCute</presetBand>
+    <chestEnvelope>
+      <southVBot>0.436</southVBot>
+      <southVCenter>0.486</southVCenter>
+      <southVTop>0.550</southVTop>
+      <southUOuter>0.388</southUOuter>
+      <southUCenter>0.442</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.512</sideWallU>
+      <sideTipU>0.662</sideTipU>
+      <sideVBot>0.445</sideVBot>
+      <sideUnderbustDrop>0.014</sideUnderbustDrop>
+      <sideVTop>0.556</sideVTop>
+      <sideBellyPush>0.036</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Hooman Cute Reborn (LanYv.HoomanCuteReborn, Workshop 3366699008) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="LanYv.HoomanCuteReborn">
+    <defName>BodyPhysics_HumanBody_HoomanCuteReborn</defName>
+    <priority>-24</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.78</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_HoomanCuteReborn</presetBand>
+    <chestEnvelope>
+      <southVBot>0.418</southVBot>
+      <southVCenter>0.468</southVCenter>
+      <southVTop>0.534</southVTop>
+      <southUOuter>0.376</southUOuter>
+      <southUCenter>0.438</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.512</sideWallU>
+      <sideTipU>0.665</sideTipU>
+      <sideVBot>0.420</sideVBot>
+      <sideUnderbustDrop>0.020</sideUnderbustDrop>
+      <sideVTop>0.538</sideVTop>
+      <sideBellyPush>0.038</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- [NL] Realistic Body (Nals.RealisticBody, Workshop 2820615654) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="Nals.RealisticBody">
+    <defName>BodyPhysics_HumanBody_NL_RealisticBody</defName>
+    <priority>-25</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.85</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_NL_RealisticBody</presetBand>
+    <chestEnvelope>
+      <southVBot>0.415</southVBot>
+      <southVCenter>0.465</southVCenter>
+      <southVTop>0.535</southVTop>
+      <southUOuter>0.365</southUOuter>
+      <southUCenter>0.432</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.505</sideWallU>
+      <sideTipU>0.680</sideTipU>
+      <sideVBot>0.418</sideVBot>
+      <sideUnderbustDrop>0.022</sideUnderbustDrop>
+      <sideVTop>0.545</sideVTop>
+      <sideBellyPush>0.042</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Beautiful Bodies (mireia.bodies, Workshop 2068281501) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="mireia.bodies">
+    <defName>BodyPhysics_HumanBody_BeautifulBodies</defName>
+    <priority>-26</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.90</amplitudeScale>
+    <dampingZeta>0.28</dampingZeta>
+    <presetBand>HumanBody_BeautifulBodies</presetBand>
+    <chestEnvelope>
+      <southVBot>0.415</southVBot>
+      <southVCenter>0.470</southVCenter>
+      <southVTop>0.542</southVTop>
+      <southUOuter>0.365</southUOuter>
+      <southUCenter>0.432</southUCenter>
+      <southUInner>0.498</southUInner>
+      <sideWallU>0.505</sideWallU>
+      <sideTipU>0.695</sideTipU>
+      <sideVBot>0.416</sideVBot>
+      <sideUnderbustDrop>0.028</sideUnderbustDrop>
+      <sideVTop>0.550</sideVTop>
+      <sideBellyPush>0.044</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Malang Bodies (plaxen.MalangBodies, Workshop 2838181007) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="plaxen.MalangBodies">
+    <defName>BodyPhysics_HumanBody_MalangBodies</defName>
+    <priority>-27</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.82</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_MalangBodies</presetBand>
+    <chestEnvelope>
+      <southVBot>0.418</southVBot>
+      <southVCenter>0.476</southVCenter>
+      <southVTop>0.546</southVTop>
+      <southUOuter>0.365</southUOuter>
+      <southUCenter>0.432</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.508</sideWallU>
+      <sideTipU>0.680</sideTipU>
+      <sideVBot>0.420</sideVBot>
+      <sideUnderbustDrop>0.024</sideUnderbustDrop>
+      <sideVTop>0.550</sideVTop>
+      <sideBellyPush>0.042</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- Erin's Body Retexture (Erin.Body.Texture, Workshop 2662457442) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="Erin.Body.Texture">
+    <defName>BodyPhysics_HumanBody_ErinBodyRetexture</defName>
+    <priority>-28</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.72</amplitudeScale>
+    <dampingZeta>0.30</dampingZeta>
+    <presetBand>HumanBody_ErinBodyRetexture</presetBand>
+    <chestEnvelope>
+      <southVBot>0.428</southVBot>
+      <southVCenter>0.480</southVCenter>
+      <southVTop>0.545</southVTop>
+      <southUOuter>0.368</southUOuter>
+      <southUCenter>0.434</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.505</sideWallU>
+      <sideTipU>0.668</sideTipU>
+      <sideVBot>0.424</sideVBot>
+      <sideUnderbustDrop>0.022</sideUnderbustDrop>
+      <sideVTop>0.548</sideVTop>
+      <sideBellyPush>0.040</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+
+  <!-- [NL] Compatible Body 2 (Nals.CompatibleBody2, Workshop 1906148376) -->
+  <BodySoftPhysics.BodyPhysicsPatchDef MayRequire="Nals.CompatibleBody2">
+    <defName>BodyPhysics_HumanBody_NL_CompatibleBody2</defName>
+    <priority>-29</priority>
+    <raceDefName>Human</raceDefName>
+    <bodyTypeDefName>Female</bodyTypeDefName>
+    <amplitudeScale>0.78</amplitudeScale>
+    <dampingZeta>0.29</dampingZeta>
+    <presetBand>HumanBody_NL_CompatibleBody2</presetBand>
+    <chestEnvelope>
+      <southVBot>0.418</southVBot>
+      <southVCenter>0.472</southVCenter>
+      <southVTop>0.540</southVTop>
+      <southUOuter>0.380</southUOuter>
+      <southUCenter>0.440</southUCenter>
+      <southUInner>0.496</southUInner>
+      <sideWallU>0.510</sideWallU>
+      <sideTipU>0.675</sideTipU>
+      <sideVBot>0.420</sideVBot>
+      <sideUnderbustDrop>0.020</sideUnderbustDrop>
+      <sideVTop>0.548</sideVTop>
+      <sideBellyPush>0.040</sideBellyPush>
+    </chestEnvelope>
+  </BodySoftPhysics.BodyPhysicsPatchDef>
+</Defs>

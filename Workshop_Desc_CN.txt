@@ -23,10 +23,22 @@
 自动识别当前已加载的异种族，支持按种族、按部位（双耳、尾巴、羽翼、呆毛、胸部等）单独开关或微调幅度，以及调节日常服饰联动比例。
 
 [h1]已适配种族[/h1]
-鼠族、米莉拉、美狐、绮罗、悠兰、月兔、龙人、萌螈、茉约、沃芬、玛鲁、珉巧、烟烬、艾波娜、雪牛娘、驼鹿娘、卫戒、科罗莎、泰临、珂莉姆、涅瓦莲、墨诺灵、魅狐、渡鸦族，以及原版生物科技（Biotech）基因特征。
+鼠族、米莉拉、美狐、绮罗、悠兰、月兔、龙人、萌螈、茉约、沃芬、玛鲁、珉巧、烟烬、艾波娜、雪牛娘、驼鹿娘、卫戒、科罗莎、泰临、珂莉姆、涅瓦莲、墨诺灵、魅狐、渡鸦族、维维（Vivi）、安蒂（Anty）、喵伦（Nyaron）、蕾维娅（Revia HAR/Biotech）、波利（Bori）、AYA系全族（Silkiera / Zoichor / Outerm / Nearmare / Xenoorca / Idhale / Littluna / Solark / Qualeela / Idearn / Chaoura / Nexaga）、魔物娘（Monstergirl Races）、Anthrosonae（基因双耳/尾巴/羽翼），以及 VRE / Alpha Genes / Big and Small / Roo's Faun 与原版生物科技（Biotech）基因特征。
+
+[h1]已适配身形[/h1]
+ABC Body、ABC Body 2、Xeva Body Pack、Hooman cute、Hooman Cute Reborn、[NL] Realistic Body、Beautiful Bodies、Malang Bodies、Erin's Body Retexture、[NL] Compatible Body 2。
 
 [h1]前置与兼容性[/h1]
 [list]
 [*]仅需前置模组：Harmony（不再强制依赖 HAR，纯原版生物科技也可直接启用）。
 [*]本模组为纯渲染层物理表现，可安全随时加入或移出存档。
 [/list]
+
+[h1]游戏内可视化身形与附肢标定工作台[/h1]
+无需手写 XML！在模组设置中点击[b]“打开身形与附肢标定工作台”[/b]，即可在游戏内为任意种族、魔改身形或第三方附肢（耳朵、尾巴、羽翼、呆毛等）可视化调参：
+[list]
+[*][b]实时动态变形预览[/b]：UV 编辑区与实机角色双视图联动，直接拖拽胸部包络框或附肢根部/尖端轴心即可实时观察摆动效果。
+[*][b]全方向微调与热重载[/b]：支持正/背/侧分朝向独立校准与幅值、阻尼微调，点击“保存并立即生效”即时热重载。
+[*][b]一键导出纯 XML 补丁[/b]：内置新手使用说明，调校完成后可一键复制或导出标准 [b]BodyPhysicsPatchDef[/b] / [b]AppendagePhysicsPatchDef[/b] 补丁文件，方便分享给其他玩家。
+[/list]
+[img]https://images.steamusercontent.com/ugc/15307627330331780176/8364AD208DEB378E7CE6C5EF98071045128E1D6E/[/img]

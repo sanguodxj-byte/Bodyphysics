@@ -13,7 +13,7 @@ if (Test-Path -LiteralPath $TargetMod) {
         $savedPfid = Get-Content -LiteralPath $pfidPath -Raw
     }
 
-    foreach ($sub in @("About", "Languages")) {
+    foreach ($sub in @("About", "Defs", "Languages")) {
         $src = Join-Path $ProjectRoot $sub
         $dst = Join-Path $TargetMod $sub
         if (Test-Path -LiteralPath $src) {
@@ -36,7 +36,7 @@ if (Test-Path -LiteralPath $TargetMod) {
 
     Copy-Item -LiteralPath (Join-Path $ProjectRoot "LoadFolders.xml") -Destination (Join-Path $TargetMod "LoadFolders.xml") -Force
 
-    Write-Host "[OK] Built and synced cleanly to: $TargetMod (About / Languages / 1.7 DLL / LoadFolders.xml)"
+    Write-Host "[OK] Built and synced cleanly to: $TargetMod (About / Defs / Languages / 1.7 DLL / LoadFolders.xml)"
 } else {
     $dllPath = Join-Path $ProjectRoot "1.7\Assemblies\RatkinMihoEarTailSway.dll"
     Write-Host "[OK] Release built: $dllPath (Target $TargetMod not found; run mods_guard.ps1 new-mod Bodyphysics first)"

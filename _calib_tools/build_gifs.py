@@ -1,13 +1,14 @@
-"""Unified GIF builder for Body Soft Physics (Normal 2x3 & SA0 2x3).
+"""Read-only, 100% parameter-driven GIF builder for Body Soft Physics (Normal 2x3 & SA0 2x3).
 
-Single source of truth for all showcase GIF generation. Standalone ad-hoc GIF scripts
-are prohibited; add new Steam Workshop races to NORMAL_SHOWCASE_PARTS or SA0_PANEL_SPECS
-and run:
-    python _calib_tools/build_gifs.py normal
-    python _calib_tools/build_gifs.py sa0
-    python _calib_tools/build_gifs.py all
+Zero hardcoded race definitions, paths, or showcase content. All inputs are supplied via
+CLI arguments and external JSON config files (e.g. _calib_tools/gif_configs/*.json):
+
+    python _calib_tools/build_gifs.py --mode normal --config _calib_tools/gif_configs/normal_part6_anthrosonae.json
+    python _calib_tools/build_gifs.py --mode sa0    --config _calib_tools/gif_configs/sa0_default.json [--part SA0_Showcase_Part1]
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
 import math
 import os
 import re
@@ -19,10 +20,13 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, r"D:\rimmod\Bodyphysics\_calib_tools")
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
 from calib_engine import (
     CS_PATH,
-    RACES,
     eval_side_profile,
     eval_south_half,
     find_dir_tex,
@@ -30,59 +34,19 @@ from calib_engine import (
     smootherstep,
 )
 
-ROOT = r"D:\rimmod\Bodyphysics"
-WORKSHOP_PREFIX = r"D:\Steam\steamapps\workshop\content\294100"
-NORMAL_OUT_DIR = os.path.join(ROOT, "GIFs", "Normal")
-SA0_OUT_DIR = os.path.join(ROOT, "GIFs", "SA0")
-SA0_MODS_ROOT = os.path.join(ROOT, "_sa0_mods")
-TMP_DIR = os.path.join(ROOT, "_calib_tools", "_tmp_build_gifs")
-
+TMP_DIR = os.path.join(SCRIPT_DIR, "_tmp_build_gifs")
 FONT_HDR = r"C:\Windows\Fonts\seguibl.ttf"
 FONT_LBL = r"C:\Windows\Fonts\segoeuib.ttf"
 
-# Pure slate background matching Showcase_Part1..4.gif
+# Unified Full HD 2x3 canvas (1920x788, 34f @ 60ms = 16.6667fps; compression is post-processing only)
 BG_RGB = np.array([45, 49, 57], dtype=np.float32)
-
-# Exact Showcase_Part1..4.gif canvas, timing & 2x3 ratio (828x340, 34f @ 60ms = 16.6667fps, 4 smooth bounce cycles, <= 1980 KB)
-CANVAS_W, CANVAS_H = 828, 340
-CELL_W, CELL_H = 276, 170
-SUB_W, SUB_H = 92, 170
-# ONE uniform world-unit camera window for EVERY race (matches RimWorld camera & Showcase_Part1..4 pawn height!)
+CANVAS_W, CANVAS_H = 1920, 788
+CELL_W, CELL_H = 640, 394
+SUB_W, SUB_H = 213, 394
 UNIFORM_V_MIN, UNIFORM_V_MAX = -0.16, 1.32
 N_FRAMES = 34
-FPS = 1000.0 / 60.0  # Exact 60ms/frame matching Showcase_Part1..4.gif
-MAX_BYTES = 1980 * 1024  # Strictly < 2 MB
-
-# Races already covered in Showcase_Part1..4.gif (deduplication guard)
-EXISTING_PART1_TO_4_RACES = {
-    "Ratkin", "Milira", "Miho", "Axolotl", "MoeLotl", "Kiiro", "Yuran", "Rabbie",
-    "Dragonian", "Moyo", "Wolfein", "Maru", "Mincho", "Cinder", "Epona", "Mugirl",
-    "Vigil", "Korossa", "Tailin", "Koelime", "Nivarian", "Monolyn", "Kurin", "Moosesian",
-}
-
-AMP_SCALES = {
-    "TailinFull": 1.06,
-    "KorossaCompact": 0.84,
-    "DragonianLow": 1.02,
-    "CinderFull": 1.04,
-    "KiiroPetite": 0.48,
-    "MihoBalanced": 0.92,
-    "MiliraNatural": 0.75,
-    "NivarianHigh": 0.92,
-    "MaruPetite": 0.52,
-    "MoyoBalanced": 0.72,
-    "WolfeinPetite": 0.56,
-    "EponaNatural": 0.84,
-    "KurinBalanced": 0.88,
-    "YuranCompact": 0.96,
-    "VigilFull": 0.86,
-    "MinchoMedium": 0.55,
-    "MinchoLarge": 0.96,
-    "SmeltedLoongFull": 0.96,
-    "RavenFull": 0.94,
-    "AyaFull": 0.98,
-    "AyaOutermFull": 1.04,
-}
+FPS = 1000.0 / 60.0
+MAX_BYTES = 1980 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +201,31 @@ def sample_layer_appendage_deformed(
     return bilinear_sample(arr, src_u * W - 0.5, (1.0 - src_v) * H - 0.5).astype(np.float32)
 
 
+def encode_gif_full_hd(frame_dir, out_gif, fps=FPS):
+    """Unified Full HD 256-color lossless-resolution GIF encoder (compression is strictly post-processing)."""
+    pal = os.path.join(frame_dir, "_pal.png")
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-framerate", f"{fps:.4f}",
+            "-i", os.path.join(frame_dir, "f_%03d.png"),
+            "-vf", "palettegen=max_colors=256:stats_mode=diff",
+            pal,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-framerate", f"{fps:.4f}",
+            "-i", os.path.join(frame_dir, "f_%03d.png"),
+            "-i", pal,
+            "-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle",
+            out_gif,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return os.path.getsize(out_gif)
+
+
 def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES, target_width=None):
     pal = os.path.join(frame_dir, "_pal.png")
     if target_width is not None:
@@ -251,7 +240,6 @@ def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES, tar
             (target_width, 64,  "none"),
         ]
     else:
-        # Try highest resolution + richest palette first, stepping down cleanly until strictly <= max_bytes (< 2 MB)
         candidates = [
             (1242, 160, "bayer:bayer_scale=4"),
             (1242, 128, "bayer:bayer_scale=5"),
@@ -296,212 +284,34 @@ def encode_gif_under_limit(frame_dir, out_gif, fps=FPS, max_bytes=MAX_BYTES, tar
 
 
 # ---------------------------------------------------------------------------
-# Guardrails: Deduplication
+# Normal 2x3 Full-Pawn Renderer (100% config-driven)
 # ---------------------------------------------------------------------------
-def assert_no_duplicate_races(parts_dict):
-    seen = set(EXISTING_PART1_TO_4_RACES)
+def assert_no_duplicate_races(parts_dict, existing_races):
+    seen = set(existing_races or ())
     for part_name, cfgs in parts_dict.items():
         for c in cfgs:
             lbl = c["label"]
             if lbl in seen:
-                raise ValueError(f"[POLICY] Duplicate race '{lbl}' in {part_name} (already exists in another showcase part!)")
+                raise ValueError(f"[POLICY] Duplicate race '{lbl}' in {part_name}")
             seen.add(lbl)
 
 
-# ---------------------------------------------------------------------------
-# Normal 2x3 Full-Clothed Showcase Registry (100% XML Def-Verified Offsets & Scales)
-# Vanilla Female headOffset = (0.10, 0.34) -> Body UV (+0.0667, +0.2267) on East, (0, +0.2267) on South/North.
-# NY_SmeltedLoongBodyBase headOffset = (0.07, 0.42) -> Body UV (+0.0467, +0.2800) on East, (0, +0.2800) on South/North.
-# Aya bodyAddons: alignWithHead=true, offset=(0,-0.33) -> (+0.0667, +0.0067) on East, (0, +0.0067) on South/North.
-# ---------------------------------------------------------------------------
-NORMAL_SHOWCASE_PARTS = {
-    "Showcase_Part5": [
-        {
-            "label": "SmeltedLoong",
-            "band": "SmeltedLoongFull",
-            "body":    r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\Bodies\SmeltedLoongBodyBW",
-            "apparel": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Apparel\NY_LoongSkirtA\NY_LoongSkirtA",
-            "head":    r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\Heads\BlueWhite\SmeltedLoongHeadBW1",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\Hairs\NY_LoongHair01",
-            "head_off_v": 0.42 / 1.5,
-            "east_head_off_u": 0.07 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\BodyAttachments\SmeltedLoongTailBW",
-                "scale": 1.0,
-                "align_head": False,
-                "south": {"root": (0.495, 0.385), "tip": (0.155, 0.445), "deg": 8.5, "dual": False},
-                "east":  {"root": (0.405, 0.445), "tip": (0.095, 0.145), "deg": 8.5, "dual": False},
-                "north": {"root": (0.505, 0.385), "tip": (0.845, 0.445), "deg": 8.5, "dual": False},
-            },
-            "back_addon2": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3578170180\Textures\Things\Pawn\BodyAttachments\NY_PeregrineWings\NY_PeregrineWings",
-                "scale": 2.0 / 1.5,  # XML <drawSize>2</drawSize> relative to 1.5 body mesh
-                "align_head": False,
-                "south": {"root": (0.415, 0.555), "tip": (0.055, 0.595), "deg": 6.5, "dual": True},
-                "east":  {"root": (0.415, 0.555), "tip": (0.115, 0.665), "deg": 6.5, "dual": False},
-                "north": {"root": (0.415, 0.555), "tip": (0.055, 0.595), "deg": 6.5, "dual": True},
-            },
-        },
-        {
-            "label": "Raven",
-            "band": "RavenFull",
-            "body":      r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Body\RavenBody_Female",
-            "apparel":   r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Items\Apparel\Raven\Daily\Clothing\Casual\RavenCasualA",
-            "head":      r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Textures\Races\Raven\Head\Blank\RavenHead_Blank",
-            "face":      r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Textures\Races\Raven\Head\Face\RavenFace",
-            "hair":      r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard1",
-            "hair_back": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Hair\Standard\RavenHair_Standard_Back1",
-            "hair_scale": 2.0,
-            "hair_tint": (0.28, 0.29, 0.34),
-            "head_off_v": 0.34 / 1.5,
-            "east_head_off_u": 0.10 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Wing\RavenWing_LayerA",
-                "scale": 1.0,  # XML <drawSize>1.0</drawSize>, alignWithHead=false
-                "align_head": False,
-                "south": {"root": (0.395, 0.505), "tip": (0.165, 0.165), "deg": 6.5, "dual": True},
-                "east":  {"root": (0.440, 0.485), "tip": (0.195, 0.205), "deg": 6.5, "dual": False},
-                "north": {"root": (0.395, 0.505), "tip": (0.165, 0.165), "deg": 6.5, "dual": True},
-            },
-            "front_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3781005562\1.6\1.1.1\Shared\Textures\Races\Raven\Ear\RavenEar_Base",
-                "scale": 1.0,  # XML <drawSize>1.0</drawSize>, alignWithHead=true, offset=(0,0)
-                "align_head": True,
-                "south": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
-                "east":  {"root": (0.480, 0.500), "tip": (0.402, 0.315), "deg": 8.0, "dual": False},
-                "north": {"root": (0.372, 0.485), "tip": (0.205, 0.355), "deg": 8.0, "dual": True},
-            },
-        },
-        {
-            "label": "AyaSilkiera",
-            "band": "AyaFull",
-            "body":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Bodies\Naked_Female",
-            "apparel": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Apparels\tops\SK_AT_a_Female",
-            "head":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Heads\A\SK_H_a",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Hairs\HAR_SK_Hair_1",
-            "hair_tint": (0.96, 0.86, 0.90),
-            "head_off_v": 0.34 / 1.5,
-            "east_head_off_u": 0.10 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Tail\SKTail2",
-                "tint": (0.96, 0.86, 0.90),
-                "scale": 1.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.495, 0.420), "tip": (0.240, 0.300), "deg": 9.5, "dual": False},
-                "east":  {"root": (0.435, 0.440), "tip": (0.115, 0.675), "deg": 9.5, "dual": False},
-                "north": {"root": (0.505, 0.420), "tip": (0.760, 0.300), "deg": 9.5, "dual": False},
-            },
-            "front_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Ear\SKEar1",
-                "tint": (0.96, 0.86, 0.90),
-                "scale": 1.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
-                "east":  {"root": (0.520, 0.835), "tip": (0.435, 0.960), "deg": 8.5, "dual": False},
-                "north": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
-            },
-        },
-        {
-            "label": "AyaSilkiera_Vixenmalice",
-            "band": "AyaFull",
-            "body":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Bodies\Naked_Female",
-            "apparel": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Apparels\tops\SK_AT_c_Female",
-            "head":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Heads\A\SK_H_c",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\Hairs\HAR_SK_Hair_3",
-            "hair_tint": (0.94, 0.84, 0.96),
-            "head_off_v": 0.34 / 1.5,
-            "east_head_off_u": 0.10 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Tail_c\SKTail",
-                "tint": (0.94, 0.84, 0.96),
-                "scale": 1.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.500, 0.340), "tip": (0.500, 0.910), "deg": 8.0, "dual": False},
-                "east":  {"root": (0.470, 0.430), "tip": (0.060, 0.780), "deg": 8.0, "dual": False},
-                "north": {"root": (0.500, 0.310), "tip": (0.500, 0.880), "deg": 8.0, "dual": False},
-            },
-            "front_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\2233666290\Textures\HAR_SK\body_P\Ear_c\SKEar",
-                "tint": (0.94, 0.84, 0.96),
-                "scale": 1.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
-                "east":  {"root": (0.520, 0.835), "tip": (0.435, 0.960), "deg": 8.5, "dual": False},
-                "north": {"root": (0.445, 0.850), "tip": (0.345, 0.965), "deg": 8.5, "dual": True},
-            },
-        },
-        {
-            "label": "AyaZoichor",
-            "band": "AyaFull",
-            "body":    r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Bodies\Naked_Female",
-            "apparel": r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Apparels\tops\Tops_a_Female",
-            "head":    r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Heads\A\ZC_H_a",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\Hairs\HAR_ZC_Hair_1",
-            "hair_tint": (0.88, 0.90, 0.96),
-            "head_off_v": 0.34 / 1.5,
-            "east_head_off_u": 0.10 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\body_P\Wing\Wing",
-                "scale": 2.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.445, 0.640), "tip": (0.070, 0.450), "deg": 6.5, "dual": True},
-                "east":  {"root": (0.465, 0.620), "tip": (0.065, 0.460), "deg": 6.5, "dual": False},
-                "north": {"root": (0.445, 0.640), "tip": (0.070, 0.450), "deg": 6.5, "dual": True},
-            },
-            "front_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3477749439\Textures\HAR_ZC\body_P\Horn\Horn",
-                "scale": 2.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "rigid": True,
-            },
-        },
-        {
-            "label": "AyaOuterm",
-            "band": "AyaOutermFull",
-            "body":    r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Bodies\Naked_Female",
-            "apparel": r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Apparels\tops\A_T_a_Female",
-            "head":    r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Heads\A\Head_a",
-            "hair":    r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\Hairs\HAR_OT_Hair_1",
-            "hair_tint": (0.92, 0.94, 0.98),
-            "head_off_v": 0.34 / 1.5,
-            "east_head_off_u": 0.10 / 1.5,
-            "back_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\body_P\Wing\OTWing",
-                "scale": 2.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "south": {"root": (0.455, 0.505), "tip": (0.265, 0.395), "deg": 7.0, "dual": True},
-                "east":  {"root": (0.485, 0.500), "tip": (0.300, 0.400), "deg": 7.0, "dual": False},
-                "north": {"root": (0.455, 0.505), "tip": (0.265, 0.395), "deg": 7.0, "dual": True},
-            },
-            "front_addon": {
-                "path": r"D:\Steam\steamapps\workshop\content\294100\3675887482\Textures\HAR_OT\body_P\Horn\OTHorn",
-                "scale": 2.0,
-                "align_head": True,
-                "extra_v": -0.33 / 1.5,
-                "rigid": True,
-            },
-        },
-    ],
-}
-
-
-def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, return_rgba=False):
-    amp = AMP_SCALES.get(cfg["band"], 0.94)
-    # Exact Showcase_Part1..4.gif motion: pure smooth vertical sinusoidal bounce (~+-0.0095 UV, ZERO tilt!)
+def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, amp_scale=0.94, return_rgba=False):
     bob_v = -math.sin(phase) * 0.0095
     wug = wu
     wvb = wv - bob_v
 
     head_off_u = cfg.get("east_head_off_u", 0.0) if facing == "east" else 0.0
-    head_off_v = cfg.get("head_off_v", 0.0)
-    hair_scale = cfg.get("hair_scale", 1.0)
+    head_off_v = cfg.get("east_head_off_v", cfg.get("head_off_v", 0.0)) if facing == "east" else cfg.get("head_off_v", 0.0)
+    body_scale = cfg.get("body_scale", 1.0)
+    head_scale = cfg.get("head_scale", 1.0)
+    hair_scale = cfg.get("hair_scale", head_scale)
+    hair_off_v = head_off_v + cfg.get("hair_extra_v", 0.0)
+    if body_scale != 1.0:
+        wug_b = (wug - 0.5) / body_scale + 0.5
+        wvb_b = (wvb - 0.5) / body_scale + 0.5
+    else:
+        wug_b, wvb_b = wug, wvb
 
     canvas = np.zeros((wu.shape[0], wu.shape[1], 4), dtype=np.float32)
 
@@ -509,11 +319,11 @@ def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, return_rg
         arr = loaded_f.get(key)
         if arr is None or meta is None:
             return
-        # Exact HAR alignWithHead rule: if align_head=True, base is Head center; else Body center (0,0)
         base_u = head_off_u if meta.get("align_head", False) else 0.0
         base_v = head_off_v if meta.get("align_head", False) else 0.0
-        off_u = base_u + meta.get("extra_u", 0.0)
-        off_v = base_v + meta.get("extra_v", 0.0)
+        f_off = meta.get(f"{facing}_off")
+        off_u = base_u + (f_off[0] if f_off else meta.get("extra_u", 0.0))
+        off_v = base_v + (f_off[1] if f_off else meta.get("extra_v", 0.0))
         if meta.get("rigid"):
             lay = sample_layer_static(arr, wug, wvb, off_u, off_v, meta.get("scale", 1.0))
         else:
@@ -540,28 +350,28 @@ def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, return_rg
 
     if loaded_f.get("body") is not None:
         bl = (
-            sample_layer_chest_deformed(loaded_f["body"], wug, wvb, spec, facing, phase, amp)
-            if facing in ("south", "east")
-            else sample_layer_static(loaded_f["body"], wug, wvb, 0.0, 0.0, 1.0)
+            sample_layer_chest_deformed(loaded_f["body"], wug_b, wvb_b, spec, facing, phase, amp_scale)
+            if (spec is not None and facing in ("south", "east"))
+            else sample_layer_static(loaded_f["body"], wug_b, wvb_b, 0.0, 0.0, 1.0)
         )
         canvas = alpha_over(canvas, bl)
 
     if loaded_f.get("apparel") is not None:
         al = (
-            sample_layer_chest_deformed(loaded_f["apparel"], wug, wvb, spec, facing, phase, amp)
-            if facing in ("south", "east")
-            else sample_layer_static(loaded_f["apparel"], wug, wvb, 0.0, 0.0, 1.0)
+            sample_layer_chest_deformed(loaded_f["apparel"], wug_b, wvb_b, spec, facing, phase, amp_scale)
+            if (spec is not None and facing in ("south", "east"))
+            else sample_layer_static(loaded_f["apparel"], wug_b, wvb_b, 0.0, 0.0, 1.0)
         )
         canvas = alpha_over(canvas, al)
 
     if loaded_f.get("head") is not None:
-        canvas = alpha_over(canvas, sample_layer_static(loaded_f["head"], wug, wvb, head_off_u, head_off_v, 1.0))
+        canvas = alpha_over(canvas, sample_layer_static(loaded_f["head"], wug, wvb, head_off_u, head_off_v, head_scale))
     if loaded_f.get("face") is not None:
-        canvas = alpha_over(canvas, sample_layer_static(loaded_f["face"], wug, wvb, head_off_u, head_off_v, 1.0))
+        canvas = alpha_over(canvas, sample_layer_static(loaded_f["face"], wug, wvb, head_off_u, head_off_v, head_scale))
     if facing == "north" and loaded_f.get("hair_back") is not None:
-        canvas = alpha_over(canvas, sample_layer_static(loaded_f["hair_back"], wug, wvb, head_off_u, head_off_v, hair_scale))
+        canvas = alpha_over(canvas, sample_layer_static(loaded_f["hair_back"], wug, wvb, head_off_u, hair_off_v, hair_scale))
     if loaded_f.get("hair") is not None:
-        canvas = alpha_over(canvas, sample_layer_static(loaded_f["hair"], wug, wvb, head_off_u, head_off_v, hair_scale))
+        canvas = alpha_over(canvas, sample_layer_static(loaded_f["hair"], wug, wvb, head_off_u, hair_off_v, hair_scale))
 
     draw_addon("front_addon", cfg.get("front_addon"))
 
@@ -576,23 +386,25 @@ def render_normal_sub_pawn(loaded_f, cfg, spec, facing, phase, wu, wv, return_rg
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
 
 
-def build_normal_parts(part_filter=None):
-    os.makedirs(NORMAL_OUT_DIR, exist_ok=True)
+def build_normal_parts(config_data, out_dir_override=None, part_filter=None, workers=6):
+    out_dir = out_dir_override or config_data.get("out_dir") or os.path.join(REPO_ROOT, "GIFs", "Normal")
+    os.makedirs(out_dir, exist_ok=True)
     os.makedirs(TMP_DIR, exist_ok=True)
-    assert_no_duplicate_races(NORMAL_SHOWCASE_PARTS)
+
+    parts_dict = config_data.get("parts") or {}
+    amp_scales = config_data.get("amp_scales") or {}
+    assert_no_duplicate_races(parts_dict, config_data.get("existing_races"))
     specs = parse_specs_from_cs(CS_PATH)
 
-    for part_name, race_cfgs in NORMAL_SHOWCASE_PARTS.items():
+    for part_name, race_cfgs in parts_dict.items():
         if part_filter and part_name != part_filter:
             continue
 
         fdir = os.path.join(TMP_DIR, f"{part_name}_{os.getpid()}")
         os.makedirs(fdir, exist_ok=True)
 
-        # ONE uniform world-unit camera window shared by ALL 6 races -> identical pawn resolution/scale everywhere!
         v0, v1 = UNIFORM_V_MIN, UNIFORM_V_MAX
         v_span = v1 - v0
-        # Render each facing on a wide buffer (1.6x SUB_W) so wide wings never clip, then composite cleanly onto CELL_W x CELL_H
         render_w = int(round(SUB_W * 1.6))
         u_span = v_span * (render_w / CELL_H)
         u0, u1 = 0.5 - 0.5 * u_span, 0.5 + 0.5 * u_span
@@ -605,9 +417,9 @@ def build_normal_parts(part_filter=None):
             loaded = {}
             for f in ("south", "east", "north"):
                 d = {
-                    "body": load_rgba_opt(cfg.get("body"), f),
+                    "body": load_rgba_opt(cfg.get("body"), f, tint=cfg.get("body_tint")),
                     "apparel": load_rgba_opt(cfg.get("apparel"), f),
-                    "head": load_rgba_opt(cfg.get("head"), f),
+                    "head": load_rgba_opt(cfg.get("head"), f, tint=cfg.get("head_tint")),
                     "face": load_rgba_opt(cfg.get("face"), f),
                     "hair": load_rgba_opt(cfg.get("hair"), f, tint=cfg.get("hair_tint")),
                     "hair_back": load_rgba_opt(cfg.get("hair_back"), f, tint=cfg.get("hair_tint")),
@@ -617,7 +429,9 @@ def build_normal_parts(part_filter=None):
                     if am:
                         d[ak] = load_rgba_opt(am["path"], f, tint=am.get("tint"))
                 loaded[f] = d
-            prepped.append((cfg, specs[cfg["band"]], loaded))
+            band_key = cfg.get("band")
+            amp = cfg.get("amp_scale", amp_scales.get(band_key, 0.94))
+            prepped.append((cfg, specs[band_key] if band_key else None, loaded, amp))
 
         n = len(prepped)
         if n == 6:
@@ -628,18 +442,18 @@ def build_normal_parts(part_filter=None):
         else:
             slots = [(c * CELL_W, r * CELL_H) for r in range(2) for c in range(3)][:n]
 
-        # Exact Showcase_Part1..4 facing x-centers inside CELL_W (0.21, 0.50, 0.79)
         facing_x_centers = [int(round(CELL_W * 0.21)), CELL_W // 2, int(round(CELL_W * 0.79))]
 
-        for fi in range(N_FRAMES):
-            # 4 smooth vertical bounce cycles in 34 frames @ 60ms = exact Showcase_Part1..4.gif cadence!
+        def render_frame(fi):
             phase = (fi / N_FRAMES) * math.pi * 8.0
             full_arr = np.broadcast_to(BG_RGB, (CANVAS_H, CANVAS_W, 3)).copy()
-            for idx, (cfg, spec, loaded) in enumerate(prepped):
+            for idx, (cfg, spec, loaded, amp) in enumerate(prepped):
                 cx, cy = slots[idx]
                 cell_rgba = np.zeros((CELL_H, CELL_W, 4), dtype=np.float32)
                 for s_idx, f in enumerate(("south", "east", "north")):
-                    sub_rgba = render_normal_sub_pawn(loaded[f], cfg, spec, f, phase + s_idx * 0.25, wu, wv, return_rgba=True)
+                    sub_rgba = render_normal_sub_pawn(
+                        loaded[f], cfg, spec, f, phase + s_idx * 0.25, wu, wv, amp_scale=amp, return_rgba=True
+                    )
                     x_dst0 = facing_x_centers[s_idx] - render_w // 2
                     x_src0 = max(0, -x_dst0)
                     x_dst_clamped0 = max(0, x_dst0)
@@ -654,185 +468,18 @@ def build_normal_parts(part_filter=None):
                 full_arr[cy:cy + CELL_H, cx:cx + CELL_W] = cell_rgba[..., :3] * a + BG_RGB * (1.0 - a)
             Image.fromarray(np.clip(full_arr, 0, 255).astype(np.uint8), "RGB").save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
-        out_gif = os.path.join(NORMAL_OUT_DIR, f"{part_name}.gif")
-        # Lock Normal showcase output to exact Showcase_Part1..4.gif resolution (828x340)
-        w_out, colors, sz = encode_gif_under_limit(fdir, out_gif, fps=FPS, max_bytes=MAX_BYTES, target_width=828)
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            list(ex.map(render_frame, range(N_FRAMES)))
+
+        out_gif = os.path.join(out_dir, f"{part_name}.gif")
+        sz = encode_gif_full_hd(fdir, out_gif, fps=FPS)
         im_out = Image.open(out_gif)
-        print(f"[NORMAL] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f c={colors} {sz/1024:.1f} KB | {[c['label'] for c in race_cfgs]}")
+        print(f"[NORMAL] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f 256c {sz/1024:.1f} KB | {[c['label'] for c in race_cfgs]}")
 
 
 # ---------------------------------------------------------------------------
-# SA0 2x3 Full-Pawn Elastic Showcase (outputs flat to GIFs/SA0/)
-# 100% unified with live C# MihoBreastTopology.cs via parse_specs_from_cs(CS_PATH)
-# and sample_layer_chest_deformed() on merged Body+SA0 torso (ZERO divergence!)
+# SA0 2x3 Full-Pawn Renderer (100% config-driven)
 # ---------------------------------------------------------------------------
-HC_BODIES = os.path.join(SA0_MODS_ROOT, "A_SizedApparel HC（NEBULA体型混合版）", "Textures", "Things", "Pawn", "Humanlike", "Bodies")
-HC_HUMAN_BREASTS = os.path.join(SA0_MODS_ROOT, "A_SizedApparel HC（NEBULA体型混合版）", "Textures", "SizedApparel", "BodyParts", "Human", "Breasts")
-SAR_HUMAN_BREASTS = os.path.join(SA0_MODS_ROOT, "RJW-Sar0-本体核心", "Textures", "SizedApparel", "BodyParts", "Human", "Breasts")
-
-SA0_HAR_GEOM = {
-    "Human":           (1.00, 1.00,  0.00,  0.00),
-    "Ratkin":          (0.90, 1.00, -0.06, -0.02),
-    "Alien_Miho":      (1.00, 0.72, -0.04,  0.00),
-    "Milira_Race":     (1.00, 1.00, -0.09,  0.05),
-    "Kurin_Race":      (0.90, 1.00,  0.00, -0.07),
-    "Yuran_Race":      (1.00, 1.00,  0.00,  0.00),
-    "Dragonian_Race":  (1.00, 1.00, -0.08, -0.08),
-    "Wolfein_Race":    (1.00, 0.75,  0.00, -0.04),
-    "Maru":            (1.00, 1.00, -0.07, -0.06),
-    "Mincho_ThingDef": (1.20, 0.90, -0.08,  0.20),
-    "Alien_Cinder":    (1.00, 1.00, -0.04,  0.015),
-    "Alien_Epona":     (1.40, 0.87,  0.00, -0.02),
-    "Alien_Moyo":      (1.25, 1.25, -0.07, -0.09),
-    "Alien_RedMoyo":   (1.25, 1.25, -0.07, -0.09),
-    "Rabbie":          (1.00, 1.00,  0.00, -0.05),
-    "Axolotl":         (1.00, 0.93,  0.00, -0.025),
-    "Alien_Koelime":   (1.00, 1.00,  0.00,  0.109),
-    "MNRace":          (1.00, 1.00,  0.00, -0.02),
-}
-
-SA0_VANILLA_HEAD_OFFSET = {
-    "Female": (0.10, 0.34),
-    "Thin":   (0.10, 0.34),
-    "Hulk":   (0.08, 0.42),
-    "Fat":    (0.08, 0.42),
-    "Mincho_Body_Large_Mintchoco_Humanlike": (0.10, 0.34),
-    "Mincho_Body_Large_Mintchoco_Slime":     (0.10, 0.34),
-}
-
-SA0_BODY_PREFIX = {
-    "Human_Female": os.path.join(HC_BODIES, "Naked_Female"),
-    "Human_Thin": os.path.join(HC_BODIES, "Naked_Thin"),
-    "Human_Hulk": os.path.join(HC_BODIES, "Naked_Hulk"),
-    "Human_Fat": os.path.join(HC_BODIES, "Naked_Fat"),
-    "Ratkin_Thin": r"D:\Steam\steamapps\workshop\content\294100\1578693166\Contents\Textures\Things\Ratkin\Body\Thin\Naked_Thin",
-    "Miho_Female": r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Body\Naked_Female",
-    "Miho_Thin": r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Body\Naked_Thin",
-    "Milira_Female": RACES["MiliraNatural"]["body"],
-    "Kurin_Female": RACES["KurinBalanced"]["body"],
-    "Yuran_Thin": RACES["YuranCompact"]["body"],
-    "Dragonian_Thin": RACES["DragonianLow"]["body"],
-    "Wolfein_Female": RACES["WolfeinPetite"]["body"],
-    "Maru_Female": r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Bodies\Naked_Female",
-    "Mincho_Humanlike": r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Body\Naked_Mincho_Body_Large_Mintchoco_Humanlike",
-    "Mincho_Slime": r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Body\Naked_Mincho_Body_Large_Mintchoco_Slime",
-    "Cinder_Female": RACES["CinderFull"]["body"],
-    "Epona_Thin": RACES["EponaNatural"]["body"].replace("Naked_Female", "Naked_Thin"),
-    "Moyo_Female": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Female",
-    "Moyo_Thin": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Thin",
-    "RedMoyo_Female": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Female",
-    "RedMoyo_Thin": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Body\Naked_Thin",
-    "Rabbie_Thin": r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Bodies\Naked_Thin",
-    "Axolotl_Thin": r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\bodies\Naked_Thin",
-    "Koelime_Thin": r"D:\Steam\steamapps\workshop\content\294100\3586338158\Textures\Koelime\Bodys\Koelime_Body",
-    "Monolyn_Thin": r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Things\Races\Monolyn\Bodies\Naked_Thin",
-}
-
-SA0_HEAD_PREFIX = {
-    "Human": r"D:\Steam\steamapps\workshop\content\294100\3051527562\Textures\Things\Pawn\Humanlike\Heads\Female\Female_Average_Normal",
-    "Ratkin": r"D:\Steam\steamapps\workshop\content\294100\1578693166\Contents\Textures\Things\Ratkin\Head\RK_Texture_Head1",
-    "Alien_Miho": r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Head\Head10",
-    "Milira_Race": r"D:\Steam\steamapps\workshop\content\294100\3256974620\Content\Textures\Milian\Pawn\Head\MilianHeadN1",
-    "Kurin_Race": r"D:\Steam\steamapps\workshop\content\294100\2326430787\Textures\Kurin\Face\Heads\Average_Normal",
-    "Yuran_Race": r"D:\Steam\steamapps\workshop\content\294100\2844129100\cont\Textures\Yuran\Yuranlike\Heads\YR_headGH",
-    "Dragonian_Race": r"D:\Steam\steamapps\workshop\content\294100\2960593459\cont\Textures\Dragonian\Dragonianlike\Heads\Female_DR_head1",
-    "Wolfein_Race": r"D:\Steam\steamapps\workshop\content\294100\3473140562\Content\Textures\Wolfein\Heads\WolfeinHead10",
-    "Maru": r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\Legacy\marulike\Heads\Female_Average_Normal",
-    "Mincho_ThingDef": r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Head\Mintchoco\Large\Head\Head0",
-    "Alien_Cinder": r"D:\Steam\steamapps\workshop\content\294100\3421959154\Textures\Things\Pawn\Humanlike\Heads\CinderHead\CinderHead1",
-    "Alien_Epona": r"D:\Steam\steamapps\workshop\content\294100\3514746737\Content\Textures\Things\Pawn\Alien_Epona\Heads\EponaHead1",
-    "Alien_Moyo": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Head\MoyoHead1",
-    "Alien_RedMoyo": r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Head\MoyoHead1",
-    "Rabbie": r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Heads\Custom_10",
-    "Axolotl": r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\heads\Axolotl_HeadType_1",
-    "Alien_Koelime": r"D:\Steam\steamapps\workshop\content\294100\3586338158\Textures\Koelime\Heads\Koelime_HeadType",
-    "MNRace": r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Facial\Things\Monolyn\Heads_Blank\Unisex\normal",
-}
-
-SA0_HAIR_PREFIX = {
-    "Human": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\pony", (158, 108, 78)),
-    "Ratkin": (r"D:\Steam\steamapps\workshop\content\294100\1578693166\1.6\Released\Contents\Textures\Hair\twin5", (215, 182, 126)),
-    "Alien_Miho": (r"D:\Steam\steamapps\workshop\content\294100\2816826107\Cont\Textures\Miho\Addon\Hair\Hair19", (222, 168, 118)),
-    "Milira_Race": (r"D:\Steam\steamapps\workshop\content\294100\3256974620\Content\Textures\Milian\Pawn\Hair\Milian_HairN1\MiliraHair10", (225, 228, 238)),
-    "Kurin_Race": (r"D:\Steam\steamapps\workshop\content\294100\2326430787\Hair\DRNTF_Hair_05", (210, 128, 92)),
-    "Yuran_Race": (r"D:\Steam\steamapps\workshop\content\294100\2844129100\cont\Textures\Yuran\Yuranlike\AddonHair\YR_hair1", (72, 78, 98)),
-    "Dragonian_Race": (r"D:\Steam\steamapps\workshop\content\294100\2960593459\cont\Textures\Dragonian\Dragonianlike\AddonHairs\DR10", (196, 152, 128)),
-    "Wolfein_Race": (r"D:\Steam\steamapps\workshop\content\294100\3473140562\Content\Textures\Wolfein\Hair\hair10", (175, 182, 196)),
-    "Maru": (r"D:\Steam\steamapps\workshop\content\294100\2817638066\Contents\Textures\marulike\Hairs\addon\MRHair5", (198, 194, 206)),
-    "Mincho_ThingDef": (r"D:\Steam\steamapps\workshop\content\294100\2477501851\Content\Textures\Mincho_Appearance\Mincho_Hair\BluePolarBear\Large\Upper\Upper0", (148, 214, 198)),
-    "Alien_Cinder": (r"D:\Steam\steamapps\workshop\content\294100\3421959154\Textures\Things\Pawn\Humanlike\Hairs\Hair_Solemn", (96, 92, 108)),
-    "Alien_Epona": (r"D:\Steam\steamapps\workshop\content\294100\3514746737\Content\Textures\Things\Pawn\Addons\Hair\HorseHair10", (184, 134, 96)),
-    "Alien_Moyo": (r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Hair\MoyoHair10", (128, 186, 214)),
-    "Alien_RedMoyo": (r"D:\Steam\steamapps\workshop\content\294100\3251469618\Contents\Textures\Moyo\Hair\MoyoHair10", (206, 102, 108)),
-    "Rabbie": (r"D:\Steam\steamapps\workshop\content\294100\1837246563\Textures\Rabbielike\Hairs\RBhair_A", (218, 206, 212)),
-    "Axolotl": (r"D:\Steam\steamapps\workshop\content\294100\3292351432\Textures\Axolotl_bodies\hairs\base_hair2", (226, 178, 196)),
-    "Alien_Koelime": (r"D:\Steam\steamapps\workshop\content\294100\3586338158\Textures\Koelime\Hairs\Koelime_Hair", (126, 196, 162)),
-    "MNRace": (r"D:\Steam\steamapps\workshop\content\294100\3742031864\Common\Textures\Things\Races\Monolyn\Hairs\HairF\HairF3", (192, 178, 216)),
-}
-
-# Exact 1:1 mapping to static C# ChestBand names in MihoBreastTopology.cs
-SA0_BAND_MAP = {
-    "Human_Female": "SaHumanFemale",
-    "Human_Thin": "SaHumanThin",
-    "Human_Hulk": "SaHumanHulk",
-    "Human_Fat": "SaHumanFat",
-    "Ratkin_Thin": "SaRatkinThin",
-    "Miho_Female": "SaMihoFemale",
-    "Miho_Thin": "SaMihoFemale",
-    "Milira_Female": "SaMiliraFemale",
-    "Kurin_Female": "SaKurinFemale",
-    "Yuran_Thin": "SaYuranThin",
-    "Dragonian_Thin": "SaDragonianThin",
-    "Wolfein_Female": "SaWolfeinFemale",
-    "Maru_Female": "SaMaruFemale",
-    "Mincho_Humanlike": "SaMinchoHumanlike",
-    "Mincho_Slime": "SaMinchoSlime",
-    "Cinder_Female": "SaCinderFemale",
-    "Epona_Thin": "SaEponaThin",
-    "Moyo_Female": "SaMoyoFemale",
-    "Moyo_Thin": "SaMoyoFemale",
-    "RedMoyo_Female": "SaMoyoFemale",
-    "RedMoyo_Thin": "SaMoyoFemale",
-    "Rabbie_Thin": "SaRabbieThin",
-    "Axolotl_Thin": "SaAxolotlThin",
-    "Koelime_Thin": "SaKoelimeThin",
-    "Monolyn_Thin": "SaMonolynThin",
-}
-
-SA0_PANEL_SPECS = [
-    ("Human_Female", "Human", "Female", 4, "Human - Female (C4)"),
-    ("Human_Thin", "Human", "Thin", 4, "Human - Thin (C4)"),
-    ("Human_Hulk", "Human", "Hulk", 4, "Human - Hulk (C4)"),
-    ("Human_Fat", "Human", "Fat", 4, "Human - Fat (C4)"),
-    ("Human_Female", "Human", "Female", 7, "Human - Female (C7)"),
-    ("Human_Thin", "Human", "Thin", 6, "Human - Thin (C6)"),
-    ("Ratkin_Thin", "Ratkin", "Thin", 4, "Ratkin - Thin"),
-    ("Miho_Female", "Alien_Miho", "Female", 4, "Miho - Female"),
-    ("Miho_Thin", "Alien_Miho", "Thin", 4, "Miho - Thin"),
-    ("Milira_Female", "Milira_Race", "Female", 4, "Milira - Female"),
-    ("Kurin_Female", "Kurin_Race", "Female", 4, "Kurin - Female"),
-    ("Yuran_Thin", "Yuran_Race", "Thin", 4, "Yuran - Thin"),
-    ("Dragonian_Thin", "Dragonian_Race", "Thin", 4, "Dragonian - Thin"),
-    ("Wolfein_Female", "Wolfein_Race", "Female", 4, "Wolfein - Female"),
-    ("Maru_Female", "Maru", "Female", 4, "Maru - Female"),
-    ("Mincho_Humanlike", "Mincho_ThingDef", "Mincho_Body_Large_Mintchoco_Humanlike", 4, "Mincho - Humanlike"),
-    ("Mincho_Slime", "Mincho_ThingDef", "Mincho_Body_Large_Mintchoco_Slime", 4, "Mincho - Slime"),
-    ("Cinder_Female", "Alien_Cinder", "Female", 4, "Cinder - Female"),
-    ("Epona_Thin", "Alien_Epona", "Thin", 4, "Epona - Thin"),
-    ("Moyo_Female", "Alien_Moyo", "Female", 4, "Moyo - Female"),
-    ("Moyo_Thin", "Alien_Moyo", "Thin", 4, "Moyo - Thin"),
-    ("RedMoyo_Female", "Alien_RedMoyo", "Female", 4, "RedMoyo - Female"),
-    ("RedMoyo_Thin", "Alien_RedMoyo", "Thin", 4, "RedMoyo - Thin"),
-    ("Rabbie_Thin", "Rabbie", "Thin", 4, "Rabbie - Thin"),
-    ("Axolotl_Thin", "Axolotl", "Thin", 4, "MoeLotl - Thin"),
-    ("Koelime_Thin", "Alien_Koelime", "Thin", 4, "Koelime - Thin"),
-    ("Monolyn_Thin", "MNRace", "Thin", 4, "Monolyn - Thin"),
-    ("Ratkin_Thin", "Ratkin", "Thin", 6, "Ratkin - Thin (C6)"),
-    ("Miho_Female", "Alien_Miho", "Female", 6, "Miho - Female (C6)"),
-    ("Kurin_Female", "Kurin_Race", "Female", 6, "Kurin - Female (C6)"),
-]
-
-
 def _parse_vec3(s):
     if not s:
         return (0.0, 0.0, 0.0)
@@ -840,9 +487,9 @@ def _parse_vec3(s):
     return (float(nums[0]), float(nums[1]), float(nums[2])) if len(nums) >= 3 else (0.0, 0.0, 0.0)
 
 
-def _discover_sa0_skeletons():
+def _discover_sa0_skeletons(sa0_mods_root):
     offsets = {}
-    for dp, _, fs in os.walk(SA0_MODS_ROOT):
+    for dp, _, fs in os.walk(sa0_mods_root):
         for f in fs:
             if not f.endswith(".xml") or "skeleton" not in (dp + f).lower():
                 continue
@@ -868,16 +515,16 @@ def _discover_sa0_skeletons():
     return offsets
 
 
-def _discover_sa0_breasts(race_key, body_type, cup_pref):
+def _discover_sa0_breasts(sa0_mods_root, hc_human_breasts, sar_human_breasts, race_key, body_type, cup_pref):
     if race_key == "Human" and body_type:
-        dirs = [HC_HUMAN_BREASTS, SAR_HUMAN_BREASTS] if body_type in ("Female", "Thin") else [SAR_HUMAN_BREASTS]
+        dirs = [d for d in (hc_human_breasts, sar_human_breasts) if d] if body_type in ("Female", "Thin") else [d for d in (sar_human_breasts,) if d]
         for bdir in dirs:
             for c in (cup_pref, 4, 3, 5, 6):
                 s = os.path.join(bdir, f"Breasts_{body_type}_{c}_south.png")
                 e = os.path.join(bdir, f"Breasts_{body_type}_{c}_east.png")
                 if os.path.isfile(s) and os.path.isfile(e):
                     return s, e
-    for dp, _, fs in os.walk(SA0_MODS_ROOT):
+    for dp, _, fs in os.walk(sa0_mods_root):
         if "breasts" not in dp.lower() or "nipple" in dp.lower() or "overlay" in dp.lower():
             continue
         parts = dp.replace("\\", "/").split("/")
@@ -913,7 +560,6 @@ def _load_tinted_hair_smart(path, tint_rgb):
 
 
 def _merge_body_and_sa0(body_arr, sa_arr, bone_xyz, world_body):
-    """Merge Body + SA0 Breasts into ONE unified Body-UV RGBA texture (100% identical to non-SA0!)."""
     bH, bW, _ = body_arr.shape
     sH, sW, _ = sa_arr.shape
     u = (np.arange(bW, dtype=np.float32) + 0.5) / bW
@@ -925,30 +571,116 @@ def _merge_body_and_sa0(body_arr, sa_arr, bone_xyz, world_body):
     return alpha_over(body_arr, sa_samp)
 
 
-def build_sa0_parts(part_filter=None):
-    os.makedirs(SA0_OUT_DIR, exist_ok=True)
+def load_sa0_specs_from_xml(xml_path):
+    envs = {}
+    rt = ET.parse(xml_path).getroot()
+    for d in rt.findall("BodySoftPhysics.BodyPhysicsPatchDef"):
+        pb = (d.findtext("presetBand") or "").strip()
+        ce = d.find("chestEnvelope")
+        if not pb or ce is None:
+            continue
+        min_c = int(d.findtext("minCupSeverity")) if d.findtext("minCupSeverity") is not None else -1
+        max_c = int(d.findtext("maxCupSeverity")) if d.findtext("maxCupSeverity") is not None else -1
+
+        def f(tag, default=0.0):
+            t = ce.findtext(tag)
+            return float(t) if t is not None else default
+
+        spec = {
+            "southVBot": f("southVBot"),
+            "southVCenter": f("southVCenter"),
+            "southVTop": f("southVTop"),
+            "southUOuter": f("southUOuter"),
+            "southUCenter": f("southUCenter"),
+            "southUInner": f("southUInner", 0.500),
+            "sideWallU": f("sideWallU"),
+            "sideTipU": f("sideTipU"),
+            "sideVBot": f("sideVBot"),
+            "sideUnderbustDrop": f("sideUnderbustDrop"),
+            "sideVTop": f("sideVTop"),
+            "sideBellyPush": f("sideBellyPush", 0.035),
+            "pivotSouthU": f("pivotSouthU"),
+            "pivotSouthV": f("pivotSouthV"),
+            "pivotSideU": f("pivotSideU"),
+            "pivotSideV": f("pivotSideV"),
+            "hasNorthSilhouette": (ce.findtext("hasNorthSilhouette") or "").strip().lower() == "true",
+        }
+        envs.setdefault(pb, []).append((min_c, max_c, spec))
+    return envs
+
+
+def resolve_sa0_spec(xml_envs, band_name, cup_pref):
+    tiers = xml_envs.get(band_name) or []
+    for lo, hi, spec in tiers:
+        if lo >= 0 or hi >= 0:
+            if (lo < 0 or cup_pref >= lo) and (hi < 0 or cup_pref <= hi):
+                return spec
+    for lo, hi, spec in tiers:
+        if lo < 0 and hi < 0:
+            return spec
+    return tiers[0][2] if tiers else None
+
+
+def build_sa0_parts(config_data, out_dir_override=None, part_filter=None, sa0_xml_override=None, workers=6):
+    out_dir = out_dir_override or config_data.get("out_dir") or os.path.join(REPO_ROOT, "GIFs", "SA0")
+    sa0_mods_root = config_data["sa0_mods_root"]
+    sa0_xml_path = sa0_xml_override or config_data["sa0_xml_path"]
+    hc_human_breasts = config_data.get("hc_human_breasts")
+    sar_human_breasts = config_data.get("sar_human_breasts")
+    cup_tiers = config_data.get("cup_tiers", [2, 4, 6])
+    har_geom = config_data["har_geom"]
+    vanilla_head_offset = config_data["vanilla_head_offset"]
+    body_prefix = config_data["body_prefix"]
+    head_prefix = config_data["head_prefix"]
+    hair_prefix = config_data["hair_prefix"]
+    band_map = config_data["band_map"]
+    panel_specs = config_data["panel_specs"]
+
+    os.makedirs(out_dir, exist_ok=True)
     os.makedirs(TMP_DIR, exist_ok=True)
-    specs = parse_specs_from_cs(CS_PATH)
-    skels = _discover_sa0_skeletons()
+    xml_envs = load_sa0_specs_from_xml(sa0_xml_path)
+    skels = _discover_sa0_skeletons(sa0_mods_root)
+
+    seen_entries = set()
+    expanded_specs = []
+    for body_key, race_key, body_type, _cup_pref, base_label in panel_specs:
+        if (body_key, race_key, body_type) in seen_entries:
+            continue
+        seen_entries.add((body_key, race_key, body_type))
+        clean_lbl = re.sub(r"\s*\(C\d+\)\s*$", "", base_label)
+        for cup_tier in cup_tiers:
+            expanded_specs.append((body_key, race_key, body_type, cup_tier, f"{clean_lbl} (C{cup_tier})"))
+
+    default_hair = next(iter(hair_prefix.values()))
     valid = []
-    for body_key, race_key, body_type, cup_pref, label in SA0_PANEL_SPECS:
-        sa_s, sa_e = _discover_sa0_breasts(race_key, body_type, cup_pref)
-        bp = SA0_BODY_PREFIX.get(body_key)
-        b_s, b_e = (find_dir_tex(bp, "south"), find_dir_tex(bp, "east")) if bp else (None, None)
-        hp = SA0_HEAD_PREFIX.get(race_key)
-        h_s, h_e = (find_dir_tex(hp, "south"), find_dir_tex(hp, "east")) if hp else (None, None)
-        hr_entry = SA0_HAIR_PREFIX.get(race_key, SA0_HAIR_PREFIX["Human"])
-        hr_s, hr_e = find_dir_tex(hr_entry[0], "south"), find_dir_tex(hr_entry[0], "east")
+    for body_key, race_key, body_type, cup_pref, label in expanded_specs:
+        sa_s, sa_e = _discover_sa0_breasts(sa0_mods_root, hc_human_breasts, sar_human_breasts, race_key, body_type, cup_pref)
+        bp = body_prefix.get(body_key)
+        b_s = find_dir_tex(bp, "south") if bp else None
+        b_e = find_dir_tex(bp, "east") if bp else None
+        b_n = find_dir_tex(bp, "north") if bp else None
+        hp = head_prefix.get(race_key)
+        h_s = find_dir_tex(hp, "south") if hp else None
+        h_e = find_dir_tex(hp, "east") if hp else None
+        h_n = find_dir_tex(hp, "north") if hp else None
+        hr_entry = hair_prefix.get(race_key, default_hair)
+        hr_s = find_dir_tex(hr_entry[0], "south")
+        hr_e = find_dir_tex(hr_entry[0], "east")
+        hr_n = find_dir_tex(hr_entry[0], "north")
         if not (sa_s and sa_e and b_s and b_e and h_s and h_e):
             continue
         sk = skels.get((race_key, (body_type or "").lower())) or skels.get((race_key, "")) or {"south": (0, 0, 0), "east": (0, 0, 0)}
-        band_name = SA0_BAND_MAP[body_key]
-        valid.append((label, race_key, body_type, specs[band_name], (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), hr_entry[1], sk, 1.22 if cup_pref >= 6 else 1.00))
+        band_name = band_map[body_key]
+        spec = resolve_sa0_spec(xml_envs, band_name, cup_pref)
+        if spec is None:
+            continue
+        cup_amp = 0.72 if cup_pref <= 2 else (1.00 if cup_pref <= 4 else 1.24)
+        valid.append((label, race_key, body_type, band_name, spec, (sa_s, sa_e), (b_s, b_e, b_n), (h_s, h_e, h_n), (hr_s, hr_e, hr_n), hr_entry[1], sk, cup_amp))
 
     CW, CH = 1920, 1080
-    TOP_H, BOT_H, CELL_W_S, CELL_H_S, SUB_S = 84, 56, 612, 444, 296
-    font_hdr = ImageFont.truetype(FONT_HDR, 36)
-    font_lbl = ImageFont.truetype(FONT_LBL, 26)
+    TOP_H, BOT_H, CELL_W_S, CELL_H_S, SUB_W_S, SUB_H_S = 84, 56, 612, 444, 196, 360
+    font_hdr = ImageFont.truetype(FONT_HDR, 34)
+    font_lbl = ImageFont.truetype(FONT_LBL, 24)
     font_ftr = ImageFont.truetype(FONT_LBL, 22)
 
     chunks = [valid[i:i + 6] for i in range(0, len(valid), 6)]
@@ -956,132 +688,134 @@ def build_sa0_parts(part_filter=None):
         part_name = f"SA0_Showcase_Part{part_idx}"
         if part_filter and part_name != part_filter:
             continue
-        fdir = os.path.join(ROOT, "_calib_tools", f"_tmp_sa0_{os.getpid()}", part_name)
+        fdir = os.path.join(TMP_DIR, f"{part_name}_{os.getpid()}")
         os.makedirs(fdir, exist_ok=True)
 
         prepped = []
-        for label, race_key, body_type, spec, (sa_s, sa_e), (b_s, b_e), (h_s, h_e), (hr_s, hr_e), tint, sk, cup_scale in chunk:
-            draw_size, head_draw_size, har_hx, har_hz = SA0_HAR_GEOM[race_key]
-            v_hx, v_hz = SA0_VANILLA_HEAD_OFFSET.get(body_type, (0.10, 0.34))
+        for label, race_key, body_type, band_name, spec, (sa_s, sa_e), (b_s, b_e, b_n), (h_s, h_e, h_n), (hr_s, hr_e, hr_n), tint, sk, cup_scale in chunk:
+            draw_size, head_draw_size, s_hx, s_hz, e_hx, e_hz, hr_s_dz, hr_e_dz = har_geom[race_key]
+            v_hx, v_hz = vanilla_head_offset.get(body_type, (0.10, 0.34))
             world_body = 1.5 * draw_size
             head_ratio = head_draw_size / draw_size
 
+            world_v_span = 1.62
+            v_span = world_v_span / world_body
+            u_span = v_span * (SUB_W_S / SUB_H_S)
+            v_center = 0.50 + 0.04 / draw_size
+            u0, u1 = 0.50 - u_span * 0.5, 0.50 + u_span * 0.5
+            v0, v1 = v_center - v_span * 0.5, v_center + v_span * 0.5
+            u_lin = np.linspace(u0, u1, SUB_W_S, endpoint=False) + 0.5 * (u1 - u0) / SUB_W_S
+            v_lin = np.linspace(v1, v0, SUB_H_S, endpoint=False) - 0.5 * (v1 - v0) / SUB_H_S
+            wu, wv = np.meshgrid(u_lin, v_lin)
+
             entry = {}
-            for f, sa_p, b_p, h_p, hr_p in (("south", sa_s, b_s, h_s, hr_s), ("east", sa_e, b_e, h_e, hr_e)):
+            view_inputs = (
+                ("south", sa_s, b_s, h_s, hr_s),
+                ("east", sa_e, b_e, h_e, hr_e),
+                ("north", None, b_n or b_s, h_n or h_s, hr_n or hr_s),
+            )
+            for f, sa_p, b_p, h_p, hr_p in view_inputs:
                 body_arr = np.array(Image.open(b_p).convert("RGBA"), dtype=np.float32)
-                sa_arr = np.array(Image.open(sa_p).convert("RGBA"), dtype=np.float32)
-                merged_torso = _merge_body_and_sa0(body_arr, sa_arr, sk[f], world_body)
+                if sa_p is not None:
+                    sa_arr = np.array(Image.open(sa_p).convert("RGBA"), dtype=np.float32)
+                    merged_torso = _merge_body_and_sa0(body_arr, sa_arr, sk[f], world_body)
+                else:
+                    merged_torso = body_arr
                 head_arr = np.array(Image.open(h_p).convert("RGBA"), dtype=np.float32)
                 hair_arr = _load_tinted_hair_smart(hr_p, tint) if hr_p else None
 
-                head_off_u = (v_hx + har_hx) / world_body if f == "east" else 0.0
-                head_off_v = (v_hz + har_hz) / world_body
-
-                mH, mW, _ = merged_torso.shape
-                hH, _, _ = head_arr.shape
-                bys, _ = np.where(merged_torso[..., 3] > 20)
-                b_v_bot = 1.0 - bys.max() / mH if len(bys) else 0.08
-                b_v_top = 1.0 - bys.min() / mH if len(bys) else 0.65
-                hys, _ = np.where(head_arr[..., 3] > 20)
-                v_max_all = max(b_v_top, (0.5 + head_off_v) + ((1.0 - hys.min() / hH) - 0.5) * head_ratio if len(hys) else 0.90)
-                if hair_arr is not None:
-                    hrH, _, _ = hair_arr.shape
-                    hrys, _ = np.where(hair_arr[..., 3] > 20)
-                    if len(hrys):
-                        v_max_all = max(v_max_all, (0.5 + head_off_v) + ((1.0 - hrys.min() / hrH) - 0.5) * head_ratio)
-
-                v_lo = max(-0.04, b_v_bot - 0.03)
-                v_hi = min(1.35, v_max_all + 0.04)
-                span = max(0.86, v_hi - v_lo)
-                cy = 0.5 * (v_lo + v_hi)
-                u0, u1 = 0.50 - span * 0.5, 0.50 + span * 0.5
-                v0, v1 = cy - span * 0.5, cy + span * 0.5
-                u_lin = np.linspace(u0, u1, SUB_S, endpoint=False) + 0.5 * (u1 - u0) / SUB_S
-                v_lin = np.linspace(v1, v0, SUB_S, endpoint=False) - 0.5 * (v1 - v0) / SUB_S
-                wu, wv = np.meshgrid(u_lin, v_lin)
+                if f == "east":
+                    head_off_u = (v_hx + e_hx) / world_body
+                    head_off_v = (v_hz + e_hz) / world_body
+                    hair_extra_v = hr_e_dz / world_body
+                else:
+                    head_off_u = s_hx / world_body
+                    head_off_v = (v_hz + s_hz) / world_body
+                    hair_extra_v = hr_s_dz / world_body
 
                 entry[f] = {
-                    "merged": merged_torso,
-                    "head": head_arr,
-                    "hair": hair_arr,
-                    "head_off_u": head_off_u,
-                    "head_off_v": head_off_v,
-                    "head_ratio": head_ratio,
+                    "loaded": {"body": merged_torso, "head": head_arr, "hair": hair_arr},
+                    "cfg": {
+                        "band": band_name,
+                        "east_head_off_u": head_off_u,
+                        "head_off_v": head_off_v,
+                        "head_scale": head_ratio,
+                        "hair_scale": head_ratio,
+                        "hair_extra_v": hair_extra_v,
+                    },
                     "wu": wu,
                     "wv": wv,
                 }
             prepped.append((label, spec, entry, cup_scale))
 
-        for fi in range(N_FRAMES):
-            phase = (fi / N_FRAMES) * math.pi * 4.0
+        gap_x = (CW - CELL_W_S * 3) // 4
+        gap_y = (CH - TOP_H - BOT_H - CELL_H_S * 2) // 3
+        hdr = f"SA0 3-CUP (C2/C4/C6) x 3-VIEW XML CALIBRATION  -  PART {part_idx} / {len(chunks)}"
+        ftr = "1920x1080 HD  |  UNIFIED BUILD_GIFS.PY  |  100% XML 3-CUP x 3-VIEW STATIC CALIBRATION"
+
+        def render_sa0_frame(fi):
+            phase = (fi / N_FRAMES) * math.pi * 8.0
             canvas = Image.new("RGB", (CW, CH), (38, 42, 50))
             d = ImageDraw.Draw(canvas)
             d.rectangle([0, 0, CW - 1, TOP_H - 1], fill=(28, 32, 40))
             d.line([(0, TOP_H - 1), (CW, TOP_H - 1)], fill=(92, 104, 122), width=3)
-            hdr = f"SA0 UNIFIED MERGED-TORSO STATIC CALIBRATION  -  PART {part_idx} / {len(chunks)}"
             hb = d.textbbox((0, 0), hdr, font=font_hdr)
             d.text(((CW - (hb[2] - hb[0])) // 2, (TOP_H - (hb[3] - hb[1])) // 2 - hb[1]), hdr, font=font_hdr, fill=(232, 238, 246))
 
-            gap_x = (CW - CELL_W_S * 3) // 4
-            gap_y = (CH - TOP_H - BOT_H - CELL_H_S * 2) // 3
             for idx, (label, spec, entry, cup_scale) in enumerate(prepped):
                 row, col = idx // 3, idx % 3
                 x0 = gap_x + col * (CELL_W_S + gap_x)
                 y0 = TOP_H + gap_y + row * (CELL_H_S + gap_y)
                 d.rectangle([x0, y0, x0 + CELL_W_S - 1, y0 + CELL_H_S - 1], fill=(46, 50, 58), outline=(74, 82, 96), width=2)
-                view_y = y0 + 56 + (CELL_H_S - 56 - SUB_S) // 2
-                # Identical RimWorld walking gait as render_normal_sub_pawn (vertical hop-step + 2.8deg feet-pivot tilt)
-                p_cell = phase + idx * 0.45
-                stride = p_cell * 0.5
-                bob_v = (abs(math.sin(stride)) - 0.5) * 0.022
-                tilt_rad = math.sin(stride) * math.radians(2.8)
-                ct, st = math.cos(-tilt_rad), math.sin(-tilt_rad)
-                piv_u, piv_v = 0.50, 0.14
+                view_y = y0 + 54 + (CELL_H_S - 54 - SUB_H_S) // 2
 
-                for s_idx, f in enumerate(("south", "east")):
+                for s_idx, f in enumerate(("south", "east", "north")):
                     ef = entry[f]
-                    du_p = ef["wu"] - piv_u
-                    dv_p = (ef["wv"] - bob_v) - piv_v
-                    wug = piv_u + ct * du_p - st * dv_p
-                    wvb = piv_v + st * du_p + ct * dv_p
-
-                    c_arr = sample_layer_chest_deformed(ef["merged"], wug, wvb, spec, f, p_cell, cup_scale)
-                    c_arr = alpha_over(c_arr, sample_layer_static(ef["head"], wug, wvb, ef["head_off_u"], ef["head_off_v"], ef["head_ratio"]))
-                    if ef["hair"] is not None:
-                        c_arr = alpha_over(c_arr, sample_layer_static(ef["hair"], wug, wvb, ef["head_off_u"], ef["head_off_v"], ef["head_ratio"]))
-                    a = c_arr[..., 3:4] / 255.0
-                    rgb = c_arr[..., :3] * a + BG_RGB * (1.0 - a)
-                    canvas.paste(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB"), (x0 + 8 + s_idx * (SUB_S + 4), view_y))
-                d.rectangle([x0 + 2, y0 + 2, x0 + CELL_W_S - 3, y0 + 52], fill=(32, 36, 44))
+                    sub_im = render_normal_sub_pawn(ef["loaded"], ef["cfg"], spec, f, phase + s_idx * 0.25, ef["wu"], ef["wv"], amp_scale=cup_scale)
+                    canvas.paste(sub_im, (x0 + 6 + s_idx * (SUB_W_S + 6), view_y))
+                d.rectangle([x0 + 2, y0 + 2, x0 + CELL_W_S - 3, y0 + 50], fill=(32, 36, 44))
                 lb = d.textbbox((0, 0), label, font=font_lbl)
-                d.text((x0 + (CELL_W_S - (lb[2] - lb[0])) // 2, y0 + (52 - (lb[3] - lb[1])) // 2 - lb[1]), label, font=font_lbl, fill=(224, 230, 240))
+                d.text((x0 + (CELL_W_S - (lb[2] - lb[0])) // 2, y0 + (50 - (lb[3] - lb[1])) // 2 - lb[1]), label, font=font_lbl, fill=(224, 230, 240))
 
             d.rectangle([0, CH - BOT_H, CW - 1, CH - 1], fill=(28, 32, 40))
             d.line([(0, CH - BOT_H), (CW, CH - BOT_H)], fill=(92, 104, 122), width=3)
-            ftr = "1920x1080 HD  |  UNIFIED BUILD_GIFS.PY  |  100% IDENTICAL C# STATIC CALIBRATION + WALKING GAIT"
             fb = d.textbbox((0, 0), ftr, font=font_ftr)
             d.text(((CW - (fb[2] - fb[0])) // 2, CH - BOT_H + (BOT_H - (fb[3] - fb[1])) // 2 - fb[1]), ftr, font=font_ftr, fill=(176, 186, 202))
             canvas.save(os.path.join(fdir, f"f_{fi:03d}.png"))
 
-        out_gif = os.path.join(SA0_OUT_DIR, f"{part_name}.gif")
-        pal = os.path.join(fdir, "_pal.png")
-        subprocess.run(["ffmpeg", "-y", "-framerate", f"{FPS:.4f}", "-i", os.path.join(fdir, "f_%03d.png"), "-vf", "palettegen=max_colors=256:stats_mode=diff", pal], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["ffmpeg", "-y", "-framerate", f"{FPS:.4f}", "-i", os.path.join(fdir, "f_%03d.png"), "-i", pal, "-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle", out_gif], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            list(ex.map(render_sa0_frame, range(N_FRAMES)))
+
+        out_gif = os.path.join(out_dir, f"{part_name}.gif")
+        sz = encode_gif_full_hd(fdir, out_gif, fps=FPS)
         im_out = Image.open(out_gif)
-        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f {os.path.getsize(out_gif)/1024:.1f} KB")
+        print(f"[SA0] {out_gif}: {im_out.size[0]}x{im_out.size[1]} {N_FRAMES}f 256c {sz/1024:.1f} KB")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Unified GIF builder for Body Soft Physics (Normal & SA0).")
-    parser.add_argument("mode", nargs="?", default="normal", choices=["normal", "sa0", "all"], help="Which GIF suite to build")
-    parser.add_argument("--part", default=None, help="Optional specific part name (e.g. Showcase_Part5)")
+    parser = argparse.ArgumentParser(description="Read-only parameter-driven GIF builder for Body Soft Physics.")
+    parser.add_argument("--mode", required=True, choices=["normal", "sa0"], help="Showcase rendering mode")
+    parser.add_argument("--config", required=True, help="Path to JSON showcase config file")
+    parser.add_argument("--out-dir", default=None, help="Optional output directory override")
+    parser.add_argument("--part", default=None, help="Optional specific part name filter")
+    parser.add_argument("--sa0-xml", default=None, help="Optional SA0 XML path override (sa0 mode)")
+    parser.add_argument("--workers", type=int, default=6, help="Parallel frame worker threads (default: 6)")
     args = parser.parse_args()
 
+    with open(args.config, "r", encoding="utf-8") as fh:
+        config_data = json.load(fh)
+
     try:
-        if args.mode in ("normal", "all"):
-            build_normal_parts(part_filter=args.part)
-        if args.mode in ("sa0", "all"):
-            build_sa0_parts(part_filter=args.part)
+        if args.mode == "normal":
+            build_normal_parts(config_data, out_dir_override=args.out_dir, part_filter=args.part, workers=args.workers)
+        elif args.mode == "sa0":
+            build_sa0_parts(
+                config_data,
+                out_dir_override=args.out_dir,
+                part_filter=args.part,
+                sa0_xml_override=args.sa0_xml,
+                workers=args.workers,
+            )
     finally:
         shutil.rmtree(TMP_DIR, ignore_errors=True)
     print("UNIFIED_GIF_BUILD_DONE")

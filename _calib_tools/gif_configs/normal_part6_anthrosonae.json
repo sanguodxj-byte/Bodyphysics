@@ -1,0 +1,215 @@
+{
+  "out_dir": "D:\\rimmod\\Bodyphysics\\GIFs\\Normal",
+  "parts": {
+    "Showcase_Part6_Anthrosonae": [
+      {
+        "label": "Anthrofox",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthrofox_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthrofox_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\CutePonytail",
+        "body_tint": [0.86, 0.52, 0.28],
+        "head_tint": [0.86, 0.52, 0.28],
+        "hair_tint": [0.94, 0.78, 0.56],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrofoxTail",
+          "tint": [0.86, 0.52, 0.28],
+          "scale": 0.8,
+          "align_head": false,
+          "south_off": [-0.0866666667, -0.1866666667],
+          "east_off":  [-0.4066666667, -0.1866666667],
+          "north_off": [ 0.02,         -0.3333333333],
+          "south": {"root": [0.630, 0.600], "tip": [0.140, 0.540], "deg": 9.5, "dual": false},
+          "east":  {"root": [0.890, 0.550], "tip": [0.280, 0.480], "deg": 9.5, "dual": false},
+          "north": {"root": [0.480, 0.680], "tip": [0.480, 0.120], "deg": 9.5, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrofoxEars",
+          "tint": [0.86, 0.52, 0.28],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.380, 0.580], "tip": [0.325, 0.780], "deg": 9.0, "dual": true},
+          "east":  {"root": [0.445, 0.580], "tip": [0.440, 0.770], "deg": 9.0, "dual": false},
+          "north": {"root": [0.380, 0.580], "tip": [0.325, 0.780], "deg": 9.0, "dual": true}
+        }
+      },
+      {
+        "label": "Anthrogriff",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthrogriff_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthrogriff_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\Swept",
+        "body_tint": [0.85, 0.75, 0.58],
+        "head_tint": [0.94, 0.90, 0.82],
+        "hair_tint": [0.76, 0.62, 0.42],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrogriffTail",
+          "tint": [0.85, 0.75, 0.58],
+          "scale": 0.6666666667,
+          "align_head": false,
+          "south_off": [-0.0733333333, -0.1333333333],
+          "east_off":  [-0.36,         -0.1666666667],
+          "north_off": [ 0.02,         -0.30],
+          "south": {"root": [0.630, 0.600], "tip": [0.150, 0.720], "deg": 9.2, "dual": false},
+          "east":  {"root": [0.890, 0.560], "tip": [0.240, 0.680], "deg": 9.2, "dual": false},
+          "north": {"root": [0.480, 0.680], "tip": [0.340, 0.120], "deg": 9.2, "dual": false}
+        },
+        "back_addon2": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Backbones\\AnthrogriffBackbone",
+          "tint": [0.92, 0.86, 0.74],
+          "scale": 0.9333333333,
+          "align_head": false,
+          "south_off": [0.0, 0.0],
+          "east_off":  [-0.0333333333, 0.0],
+          "north_off": [0.0, 0.0],
+          "south": {"root": [0.445, 0.595], "tip": [0.240, 0.340], "deg": 7.0, "dual": true},
+          "east":  {"root": [0.445, 0.595], "tip": [0.220, 0.350], "deg": 7.0, "dual": false},
+          "north": {"root": [0.445, 0.595], "tip": [0.240, 0.340], "deg": 7.0, "dual": true}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrogriffEars",
+          "tint": [0.94, 0.90, 0.82],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.365, 0.560], "tip": [0.285, 0.675], "deg": 8.0, "dual": true},
+          "east":  {"root": [0.445, 0.560], "tip": [0.385, 0.680], "deg": 8.0, "dual": false},
+          "north": {"root": [0.365, 0.560], "tip": [0.285, 0.675], "deg": 8.0, "dual": true}
+        }
+      },
+      {
+        "label": "Anthrorabbit",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthrorabbit_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthrorabbit_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\Fluffy",
+        "body_tint": [0.92, 0.88, 0.86],
+        "head_tint": [0.92, 0.88, 0.86],
+        "hair_tint": [0.96, 0.82, 0.85],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrorabbitTail",
+          "tint": [0.96, 0.94, 0.92],
+          "scale": 0.8,
+          "align_head": false,
+          "south_off": [-0.0666666667, -0.1866666667],
+          "east_off":  [-0.40,         -0.1866666667],
+          "north_off": [ 0.0,          -0.3333333333],
+          "east":  {"root": [0.880, 0.640], "tip": [0.660, 0.640], "deg": 7.0, "dual": false},
+          "north": {"root": [0.500, 0.800], "tip": [0.500, 0.580], "deg": 7.0, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrorabbitEars",
+          "tint": [0.92, 0.88, 0.86],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.360, 0.580], "tip": [0.330, 0.940], "deg": 9.8, "dual": true},
+          "east":  {"root": [0.440, 0.580], "tip": [0.480, 0.940], "deg": 9.8, "dual": false},
+          "north": {"root": [0.360, 0.580], "tip": [0.330, 0.940], "deg": 9.8, "dual": true}
+        }
+      },
+      {
+        "label": "Anthrogoat",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthrogoat_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthrogoat_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\Sweetheart",
+        "body_tint": [0.82, 0.80, 0.76],
+        "head_tint": [0.82, 0.80, 0.76],
+        "hair_tint": [0.55, 0.52, 0.56],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrogoatTail",
+          "tint": [0.82, 0.80, 0.76],
+          "scale": 0.8,
+          "align_head": false,
+          "south_off": [-0.06,         -0.1466666667],
+          "east_off":  [-0.3666666667, -0.1666666667],
+          "north_off": [-0.0066666667, -0.30],
+          "east":  {"root": [0.900, 0.560], "tip": [0.650, 0.560], "deg": 7.0, "dual": false},
+          "north": {"root": [0.500, 0.660], "tip": [0.500, 0.460], "deg": 7.0, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrogoatEarsB",
+          "tint": [0.82, 0.80, 0.76],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.365, 0.550], "tip": [0.180, 0.360], "deg": 9.0, "dual": true},
+          "east":  {"root": [0.460, 0.560], "tip": [0.300, 0.360], "deg": 9.0, "dual": false},
+          "north": {"root": [0.365, 0.550], "tip": [0.180, 0.360], "deg": 9.0, "dual": true}
+        }
+      },
+      {
+        "label": "Anthroshark",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthroshark_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthroshark_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\SweptBob",
+        "body_tint": [0.56, 0.68, 0.80],
+        "head_tint": [0.56, 0.68, 0.80],
+        "hair_tint": [0.36, 0.48, 0.64],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrosharkTail",
+          "tint": [0.56, 0.68, 0.80],
+          "scale": 0.6,
+          "align_head": false,
+          "south_off": [-0.1666666667, -0.24],
+          "east_off":  [-0.3533333333, -0.1666666667],
+          "north_off": [ 0.0,          -0.3666666667],
+          "south": {"root": [0.780, 0.600], "tip": [0.180, 0.680], "deg": 9.0, "dual": false},
+          "east":  {"root": [0.780, 0.660], "tip": [0.120, 0.140], "deg": 9.0, "dual": false},
+          "north": {"root": [0.520, 0.860], "tip": [0.480, 0.100], "deg": 9.0, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrosharkEars",
+          "tint": [0.56, 0.68, 0.80],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.365, 0.575], "tip": [0.230, 0.740], "deg": 8.5, "dual": true},
+          "east":  {"root": [0.455, 0.570], "tip": [0.320, 0.720], "deg": 8.5, "dual": false},
+          "north": {"root": [0.365, 0.575], "tip": [0.230, 0.740], "deg": 8.5, "dual": true}
+        }
+      },
+      {
+        "label": "Anthrodrake",
+        "band": null,
+        "body": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Bodies\\Anthrodrake_Female",
+        "head": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\Heads\\Anthrodrake_Average_Female",
+        "hair": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Hairs\\WildPonytail",
+        "body_tint": [0.74, 0.36, 0.34],
+        "head_tint": [0.74, 0.36, 0.34],
+        "hair_tint": [0.88, 0.68, 0.36],
+        "head_off_v": 0.2266666667,
+        "east_head_off_u": 0.0666666667,
+        "back_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\BodyAttachments\\Tails\\AnthrodrakeTail",
+          "tint": [0.74, 0.36, 0.34],
+          "scale": 0.8,
+          "align_head": false,
+          "south_off": [-0.0866666667, -0.1866666667],
+          "east_off":  [-0.3866666667, -0.1866666667],
+          "north_off": [ 0.02,         -0.3333333333],
+          "south": {"root": [0.620, 0.640], "tip": [0.140, 0.420], "deg": 9.5, "dual": false},
+          "east":  {"root": [0.880, 0.580], "tip": [0.300, 0.180], "deg": 9.5, "dual": false},
+          "north": {"root": [0.480, 0.740], "tip": [0.500, 0.160], "deg": 9.5, "dual": false}
+        },
+        "front_addon": {
+          "path": "D:\\steamcmd\\steamapps\\workshop\\content\\294100\\2902258418\\Common\\Textures\\Things\\Pawn\\Humanlike\\Anthrosonae\\HeadAttachments\\Ears\\AnthrodrakeEars",
+          "tint": [0.74, 0.36, 0.34],
+          "scale": 1.0,
+          "align_head": true,
+          "south": {"root": [0.365, 0.550], "tip": [0.175, 0.600], "deg": 8.6, "dual": true},
+          "east":  {"root": [0.460, 0.540], "tip": [0.265, 0.590], "deg": 8.6, "dual": false},
+          "north": {"root": [0.365, 0.550], "tip": [0.175, 0.600], "deg": 8.6, "dual": true}
+        }
+      }
+    ]
+  }
+}
