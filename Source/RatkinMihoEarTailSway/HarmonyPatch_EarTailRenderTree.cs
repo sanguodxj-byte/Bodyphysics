@@ -1197,13 +1197,19 @@ namespace RatkinMihoEarTailSway
             if (cachedMeshMetaDict != null && cachedMeshMetaDict.TryGetValue(mesh, out MeshPool.MeshMetaData meta))
             {
                 Bounds b = mesh.bounds;
+                // RimWorld's GraphicMeshSet creates NewPlaneMesh(..., backLift: true), where
+                // y spans [0, 0.0018292684f] (and twist spans [0, 0.0009146342f]).
+                // In all untouched NewPlaneMesh planes, min.y == 0 and max.y <= 0.00183f,
+                // while center.x/z == 0 and size.x/z == meta.size.x/y.
+                // Universal Apparel Tweaker mutates vertices in-place (scale/rotate/offset/layerOffset),
+                // shifting center.x/z, size.x/z, or min.y (layerOffset shifts all 4 vertices' Y).
                 bool isForeignModified =
                     Mathf.Abs(b.center.x) > 0.001f
-                    || Mathf.Abs(b.center.y) > 0.0001f
                     || Mathf.Abs(b.center.z) > 0.001f
                     || Mathf.Abs(b.size.x - meta.size.x) > 0.002f
                     || Mathf.Abs(b.size.z - meta.size.y) > 0.002f
-                    || b.size.y > 0.0005f;
+                    || Mathf.Abs(b.min.y) > 0.0001f
+                    || b.max.y > 0.0020f;
                 if (MeshMetaFastCache.Count >= 2048)
                 {
                     MeshMetaFastCache.Clear();
