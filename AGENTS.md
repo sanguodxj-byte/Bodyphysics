@@ -27,3 +27,6 @@
 - 模组本体保持 100% SFW（仅通过 C# 反射兼容第三方身形模组，禁止打包任何 NSFW 贴图或添加强前置依赖）。
 - 未经用户明确指令，**严禁**执行 `WorkshopUpdater.exe` 推送更新至 Steam 创意工坊（`3850963449`）；每次推送必须附带中英双语更新日志。
 - 工坊封面必须严格为 16:9 且 ≤ 1 MB（`Cover_Part1_Workshop.gif`）。
+
+## 6. 标定工作流技能文档（Calibration Skill）
+- 完整的常规种族、SA0 多罩杯与附肢手动 UV 标定流程见：`docs/skills/body-soft-physics-calibration/SKILL.md`。
